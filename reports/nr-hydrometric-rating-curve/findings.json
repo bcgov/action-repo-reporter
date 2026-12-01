@@ -1,6 +1,6 @@
 {
   "repository": "bcgov/nr-hydrometric-rating-curve",
-  "commit": "a182f073533ff08b899db4903c4edab1a7d97fa8",
+  "commit": "f619776dda7315d71d94ca64760df4938e8839f5",
   "components": [
     {
       "id": "frontend-ingress",
@@ -252,7 +252,7 @@
       "component": "root"
     },
     {
-      "id": "INFRA-009",
+      "id": "INFRA-006",
       "domain": "INFRA",
       "severity": "High",
       "title": "Root file system is not read-only",
@@ -275,259 +275,7 @@
       "component": "root"
     },
     {
-      "id": "CICD-002",
-      "domain": "CICD",
-      "severity": "Medium",
-      "title": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014",
-      "evidence": [
-        {
-          "file": ".github/workflows/.deployer.yml",
-          "line": 108,
-          "snippet": "- uses: actions/checkout@v7"
-        }
-      ],
-      "impact": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014 as seen in the trivy-action and kics-github-action compromises. Pin the referen CWE: CWE-1357, CWE-353",
-      "recommendation": "Follow Semgrep rule guidance for yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag: https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions#using-third-party-actions",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-1357",
-        "CWE-353"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "CICD-003",
-      "domain": "CICD",
-      "severity": "Medium",
-      "title": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014",
-      "evidence": [
-        {
-          "file": ".github/workflows/analysis.yml",
-          "line": 28,
-          "snippet": "- uses: actions/checkout@v7"
-        }
-      ],
-      "impact": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014 as seen in the trivy-action and kics-github-action compromises. Pin the referen CWE: CWE-1357, CWE-353",
-      "recommendation": "Follow Semgrep rule guidance for yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag: https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions#using-third-party-actions",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-1357",
-        "CWE-353"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "CICD-004",
-      "domain": "CICD",
-      "severity": "Medium",
-      "title": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014",
-      "evidence": [
-        {
-          "file": ".github/workflows/analysis.yml",
-          "line": 44,
-          "snippet": "uses: github/codeql-action/upload-sarif@v4"
-        }
-      ],
-      "impact": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014 as seen in the trivy-action and kics-github-action compromises. Pin the referen CWE: CWE-1357, CWE-353",
-      "recommendation": "Follow Semgrep rule guidance for yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag: https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions#using-third-party-actions",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-1357",
-        "CWE-353"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "CICD-005",
-      "domain": "CICD",
-      "severity": "Medium",
-      "title": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014",
-      "evidence": [
-        {
-          "file": ".github/workflows/analysis.yml",
-          "line": 52,
-          "snippet": "uses: github/codeql-action/upload-sarif@v4"
-        }
-      ],
-      "impact": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014 as seen in the trivy-action and kics-github-action compromises. Pin the referen CWE: CWE-1357, CWE-353",
-      "recommendation": "Follow Semgrep rule guidance for yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag: https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions#using-third-party-actions",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-1357",
-        "CWE-353"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "CICD-006",
-      "domain": "CICD",
-      "severity": "Medium",
-      "title": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014",
-      "evidence": [
-        {
-          "file": ".github/workflows/analysis.yml",
-          "line": 99,
-          "snippet": "- uses: actions/checkout@v7"
-        }
-      ],
-      "impact": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014 as seen in the trivy-action and kics-github-action compromises. Pin the referen CWE: CWE-1357, CWE-353",
-      "recommendation": "Follow Semgrep rule guidance for yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag: https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions#using-third-party-actions",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-1357",
-        "CWE-353"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "CICD-007",
-      "domain": "CICD",
-      "severity": "Medium",
-      "title": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014",
-      "evidence": [
-        {
-          "file": ".github/workflows/analysis.yml",
-          "line": 101,
-          "snippet": "uses: actions/setup-python@v7"
-        }
-      ],
-      "impact": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014 as seen in the trivy-action and kics-github-action compromises. Pin the referen CWE: CWE-1357, CWE-353",
-      "recommendation": "Follow Semgrep rule guidance for yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag: https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions#using-third-party-actions",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-1357",
-        "CWE-353"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "CICD-008",
-      "domain": "CICD",
-      "severity": "Medium",
-      "title": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014",
-      "evidence": [
-        {
-          "file": ".github/workflows/analysis.yml",
-          "line": 114,
-          "snippet": "uses: actions/upload-artifact@v7"
-        }
-      ],
-      "impact": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014 as seen in the trivy-action and kics-github-action compromises. Pin the referen CWE: CWE-1357, CWE-353",
-      "recommendation": "Follow Semgrep rule guidance for yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag: https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions#using-third-party-actions",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-1357",
-        "CWE-353"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "CICD-009",
-      "domain": "CICD",
-      "severity": "Medium",
-      "title": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014",
-      "evidence": [
-        {
-          "file": ".github/workflows/analysis.yml",
-          "line": 142,
-          "snippet": "- uses: actions/checkout@v7"
-        }
-      ],
-      "impact": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014 as seen in the trivy-action and kics-github-action compromises. Pin the referen CWE: CWE-1357, CWE-353",
-      "recommendation": "Follow Semgrep rule guidance for yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag: https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions#using-third-party-actions",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-1357",
-        "CWE-353"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "CICD-010",
-      "domain": "CICD",
-      "severity": "Medium",
-      "title": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014",
-      "evidence": [
-        {
-          "file": ".github/workflows/analysis.yml",
-          "line": 144,
-          "snippet": "uses: actions/setup-python@v7"
-        }
-      ],
-      "impact": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014 as seen in the trivy-action and kics-github-action compromises. Pin the referen CWE: CWE-1357, CWE-353",
-      "recommendation": "Follow Semgrep rule guidance for yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag: https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions#using-third-party-actions",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-1357",
-        "CWE-353"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "CICD-011",
-      "domain": "CICD",
-      "severity": "Medium",
-      "title": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014",
-      "evidence": [
-        {
-          "file": ".github/workflows/analysis.yml",
-          "line": 157,
-          "snippet": "uses: actions/cache@v6"
-        }
-      ],
-      "impact": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014 as seen in the trivy-action and kics-github-action compromises. Pin the referen CWE: CWE-1357, CWE-353",
-      "recommendation": "Follow Semgrep rule guidance for yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag: https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions#using-third-party-actions",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-1357",
-        "CWE-353"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "CICD-012",
-      "domain": "CICD",
-      "severity": "Medium",
-      "title": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014",
-      "evidence": [
-        {
-          "file": ".github/workflows/merge.yml",
-          "line": 31,
-          "snippet": "- uses: actions/checkout@v7"
-        }
-      ],
-      "impact": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014 as seen in the trivy-action and kics-github-action compromises. Pin the referen CWE: CWE-1357, CWE-353",
-      "recommendation": "Follow Semgrep rule guidance for yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag: https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions#using-third-party-actions",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-1357",
-        "CWE-353"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "CICD-013",
-      "domain": "CICD",
-      "severity": "Medium",
-      "title": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014",
-      "evidence": [
-        {
-          "file": ".github/workflows/release.yml",
-          "line": 25,
-          "snippet": "- uses: actions/checkout@v7"
-        }
-      ],
-      "impact": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014 as seen in the trivy-action and kics-github-action compromises. Pin the referen CWE: CWE-1357, CWE-353",
-      "recommendation": "Follow Semgrep rule guidance for yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag: https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions#using-third-party-actions",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-1357",
-        "CWE-353"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "INFRA-006",
+      "id": "INFRA-004",
       "domain": "INFRA",
       "severity": "Medium",
       "title": "Specific capabilities added",
@@ -550,30 +298,7 @@
       "component": "root"
     },
     {
-      "id": "INFRA-007",
-      "domain": "INFRA",
-      "severity": "Medium",
-      "title": "Restrict container images to trusted registries",
-      "evidence": [
-        {
-          "file": "charts/app/templates/frontend/templates/deployment.yaml",
-          "line": 34,
-          "snippet": "{{- end }}"
-        }
-      ],
-      "impact": "Container nr-hydrometric-rating-curve-frontend in deployment nr-hydrometric-rating-curve-frontend (namespace: null) uses an image from an untrusted registry.",
-      "recommendation": "Use images from trusted registries.",
-      "source": "trivy",
-      "cwe": [
-        "CWE-16"
-      ],
-      "owasp": [
-        "A05 Security Misconfiguration"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "INFRA-013",
+      "id": "INFRA-008",
       "domain": "INFRA",
       "severity": "Medium",
       "title": "Specific capabilities added",
@@ -586,29 +311,6 @@
       ],
       "impact": "Container 'nr-hydrometric-rating-curve-rctool' of Deployment 'nr-hydrometric-rating-curve-rctool' should not set 'securityContext.capabilities.add'",
       "recommendation": "Do not set spec.containers[*].securityContext.capabilities.add and spec.initContainers[*].securityContext.capabilities.add.",
-      "source": "trivy",
-      "cwe": [
-        "CWE-16"
-      ],
-      "owasp": [
-        "A05 Security Misconfiguration"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "INFRA-014",
-      "domain": "INFRA",
-      "severity": "Medium",
-      "title": "Restrict container images to trusted registries",
-      "evidence": [
-        {
-          "file": "charts/app/templates/rctool/templates/deployment.yaml",
-          "line": 38,
-          "snippet": "{{- end }}"
-        }
-      ],
-      "impact": "Container nr-hydrometric-rating-curve-rctool in deployment nr-hydrometric-rating-curve-rctool (namespace: null) uses an image from an untrusted registry.",
-      "recommendation": "Use images from trusted registries.",
       "source": "trivy",
       "cwe": [
         "CWE-16"
@@ -754,53 +456,7 @@
       "component": "root"
     },
     {
-      "id": "INFRA-004",
-      "domain": "INFRA",
-      "severity": "Low",
-      "title": "Runs with UID <= 10000",
-      "evidence": [
-        {
-          "file": "charts/app/templates/frontend/templates/deployment.yaml",
-          "line": 34,
-          "snippet": "{{- end }}"
-        }
-      ],
-      "impact": "Container 'nr-hydrometric-rating-curve-frontend' of Deployment 'nr-hydrometric-rating-curve-frontend' should set 'securityContext.runAsUser' > 10000",
-      "recommendation": "Set 'containers[].securityContext.runAsUser' to an integer > 10000.",
-      "source": "trivy",
-      "cwe": [
-        "CWE-16"
-      ],
-      "owasp": [
-        "A05 Security Misconfiguration"
-      ],
-      "component": "root"
-    },
-    {
       "id": "INFRA-005",
-      "domain": "INFRA",
-      "severity": "Low",
-      "title": "Runs with GID <= 10000",
-      "evidence": [
-        {
-          "file": "charts/app/templates/frontend/templates/deployment.yaml",
-          "line": 34,
-          "snippet": "{{- end }}"
-        }
-      ],
-      "impact": "Container 'nr-hydrometric-rating-curve-frontend' of Deployment 'nr-hydrometric-rating-curve-frontend' should set 'securityContext.runAsGroup' > 10000",
-      "recommendation": "Set 'containers[].securityContext.runAsGroup' to an integer > 10000.",
-      "source": "trivy",
-      "cwe": [
-        "CWE-16"
-      ],
-      "owasp": [
-        "A05 Security Misconfiguration"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "INFRA-008",
       "domain": "INFRA",
       "severity": "Low",
       "title": "CPU not limited",
@@ -823,7 +479,7 @@
       "component": "root"
     },
     {
-      "id": "INFRA-010",
+      "id": "INFRA-007",
       "domain": "INFRA",
       "severity": "Low",
       "title": "Memory not limited",
@@ -844,59 +500,13 @@
         "A05 Security Misconfiguration"
       ],
       "component": "root"
-    },
-    {
-      "id": "INFRA-011",
-      "domain": "INFRA",
-      "severity": "Low",
-      "title": "Runs with UID <= 10000",
-      "evidence": [
-        {
-          "file": "charts/app/templates/rctool/templates/deployment.yaml",
-          "line": 38,
-          "snippet": "{{- end }}"
-        }
-      ],
-      "impact": "Container 'nr-hydrometric-rating-curve-rctool' of Deployment 'nr-hydrometric-rating-curve-rctool' should set 'securityContext.runAsUser' > 10000",
-      "recommendation": "Set 'containers[].securityContext.runAsUser' to an integer > 10000.",
-      "source": "trivy",
-      "cwe": [
-        "CWE-16"
-      ],
-      "owasp": [
-        "A05 Security Misconfiguration"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "INFRA-012",
-      "domain": "INFRA",
-      "severity": "Low",
-      "title": "Runs with GID <= 10000",
-      "evidence": [
-        {
-          "file": "charts/app/templates/rctool/templates/deployment.yaml",
-          "line": 38,
-          "snippet": "{{- end }}"
-        }
-      ],
-      "impact": "Container 'nr-hydrometric-rating-curve-rctool' of Deployment 'nr-hydrometric-rating-curve-rctool' should set 'securityContext.runAsGroup' > 10000",
-      "recommendation": "Set 'containers[].securityContext.runAsGroup' to an integer > 10000.",
-      "source": "trivy",
-      "cwe": [
-        "CWE-16"
-      ],
-      "owasp": [
-        "A05 Security Misconfiguration"
-      ],
-      "component": "root"
     }
   ],
   "fixed": [],
   "questions": [],
   "coverage_gaps": [
     "GitHub's own alert list was not read (dependabot: HTTP 403 or unavailable). Public scanner proxy used instead.",
-    "GitHub's own alert list was not read (code-scanning: HTTP 403 or unavailable). Public scanner proxy used instead.",
+    "GitHub's own alert list was not read (code-scanning: HTTP 403 or unavailable). This is a coverage gap for alert contents, not proof that SAST is absent. In-repo SAST evidence: Trivy (workflow .github/workflows/analysis.yml:32); CodeQL (GitHub code scanning default setup (dynamic/github-code-scanning/codeql); not stored in the repository).",
     "GitHub's own alert list was not read (secret-scanning: HTTP 403 or unavailable). Public scanner proxy used instead."
   ],
   "chapters": [
@@ -915,21 +525,9 @@
     {
       "id": "cicd",
       "status": "analyzed",
-      "note": "Reviewed 10 GitHub workflow file(s) under .github/workflows; 13 supply-chain/workflow finding(s) from scanners.",
+      "note": "Reviewed 10 GitHub workflow file(s) under .github/workflows; 1 supply-chain/workflow finding(s) from scanners.",
       "finding_ids": [
-        "CICD-001",
-        "CICD-002",
-        "CICD-003",
-        "CICD-004",
-        "CICD-005",
-        "CICD-006",
-        "CICD-007",
-        "CICD-008",
-        "CICD-009",
-        "CICD-010",
-        "CICD-011",
-        "CICD-012",
-        "CICD-013"
+        "CICD-001"
       ],
       "evidence": []
     },
@@ -945,7 +543,7 @@
         "AUTHZ-005",
         "CICD-001",
         "INFRA-002",
-        "INFRA-009"
+        "INFRA-006"
       ],
       "evidence": []
     },
@@ -977,7 +575,7 @@
     {
       "id": "injection",
       "status": "analyzed",
-      "note": "Semgrep 1.184.0 ran with 17 result(s). scanned 124 path(s). 4 injection-domain finding(s) promoted.",
+      "note": "Semgrep 1.184.0 ran with 17 result(s). scanned 125 path(s). 4 injection-domain finding(s) promoted.",
       "finding_ids": [
         "INJ-001",
         "INJ-002",
@@ -1037,25 +635,21 @@
     {
       "id": "code-scanning",
       "status": "analyzed",
-      "note": "Semgrep 1.184.0 ran with 17 result(s). scanned 124 path(s). Public proxy for GitHub code-scanning until #96. GitHub's own alert list was not read (403/unavailable).",
+      "note": "Semgrep 1.184.0 ran with 17 result(s). scanned 125 path(s). Public proxy for GitHub code-scanning until #96. GitHub's own alert list was not read (code-scanning: HTTP 403 or unavailable). This is a coverage gap for alert contents, not proof that SAST is absent. In-repo SAST evidence: Trivy (workflow .github/workflows/analysis.yml:32); CodeQL (GitHub code scanning default setup (dynamic/github-code-scanning/codeql); not stored in the repository).",
       "finding_ids": [
         "CICD-001",
-        "CICD-002",
-        "CICD-003",
-        "CICD-004",
-        "CICD-005",
-        "CICD-006",
-        "CICD-007",
-        "CICD-008",
-        "CICD-009",
-        "CICD-010",
-        "CICD-011",
-        "CICD-012",
-        "CICD-013",
+        "INFRA-002",
+        "INFRA-006",
+        "INFRA-004",
+        "INFRA-008",
         "INJ-001",
         "INJ-002",
         "INJ-003",
-        "INJ-004"
+        "INJ-004",
+        "INFRA-001",
+        "INFRA-003",
+        "INFRA-005",
+        "INFRA-007"
       ],
       "evidence": []
     },
@@ -1074,7 +668,7 @@
     {
       "id": "dependabot",
       "status": "analyzed",
-      "note": "osv-scanner osv-scanner ran with 0 result(s). 0 advisory hit(s). Trivy 0.76.1 ran with 14 result(s). 0 vuln(s), 14 misconfig(s). Public proxy for Dependabot until #96. GitHub's own alert list was not read (403/unavailable).",
+      "note": "osv-scanner osv-scanner ran with 0 result(s). 0 advisory hit(s). Trivy 0.76.1 ran with 8 result(s). 0 vuln(s), 8 misconfig(s). Public proxy for Dependabot until #96. GitHub's own alert list was not read (403/unavailable).",
       "finding_ids": [],
       "evidence": [
         {
@@ -1086,7 +680,7 @@
     {
       "id": "dependencies",
       "status": "analyzed",
-      "note": "osv-scanner osv-scanner ran with 0 result(s). 0 advisory hit(s). Trivy 0.76.1 ran with 14 result(s). 0 vuln(s), 14 misconfig(s). 0 dependency finding(s) promoted after dedupe.",
+      "note": "osv-scanner osv-scanner ran with 0 result(s). 0 advisory hit(s). Trivy 0.76.1 ran with 8 result(s). 0 vuln(s), 8 misconfig(s). 0 open dependency finding(s) after dedupe (0 runtime, 0 development-only; development-only are listed but excluded from the main score).",
       "finding_ids": [],
       "evidence": [
         {
@@ -1098,22 +692,16 @@
     {
       "id": "containers-iac",
       "status": "analyzed",
-      "note": "Trivy 0.76.1 ran with 14 result(s). 0 vuln(s), 14 misconfig(s). 14 IaC/container finding(s).",
+      "note": "Trivy 0.76.1 ran with 8 result(s). 0 vuln(s), 8 misconfig(s). 8 IaC/container finding(s).",
       "finding_ids": [
         "INFRA-002",
-        "INFRA-009",
         "INFRA-006",
-        "INFRA-007",
-        "INFRA-013",
-        "INFRA-014",
+        "INFRA-004",
+        "INFRA-008",
         "INFRA-001",
         "INFRA-003",
-        "INFRA-004",
         "INFRA-005",
-        "INFRA-008",
-        "INFRA-010",
-        "INFRA-011",
-        "INFRA-012"
+        "INFRA-007"
       ],
       "evidence": []
     },
@@ -1124,7 +712,7 @@
       "finding_ids": [],
       "evidence": [
         {
-          "file": "frontend/rctool/tests/test_legacy.py",
+          "file": "frontend/rctool/tests/test_playwright_add_segment.py",
           "line": 1
         },
         {
@@ -1132,7 +720,7 @@
           "line": 1
         },
         {
-          "file": "frontend/rctool/tests/test_views_helpers.py",
+          "file": "frontend/rctool/tests/test_fit_linear_model.py",
           "line": 1
         }
       ]
@@ -1155,7 +743,7 @@
       "ok": true,
       "version": "1.184.0",
       "count": 17,
-      "detail": "scanned 124 path(s)"
+      "detail": "scanned 125 path(s)"
     },
     "gitleaks": {
       "ok": true,
@@ -1172,8 +760,8 @@
     "trivy": {
       "ok": true,
       "version": "0.76.1",
-      "count": 14,
-      "detail": "0 vuln(s), 14 misconfig(s)"
+      "count": 8,
+      "detail": "0 vuln(s), 8 misconfig(s)"
     },
     "dependabot": {
       "ok": false,
@@ -1194,5 +782,20 @@
       "detail": "WARN: secret-scanning-raw unavailable: gh: Resource not accessible by integration (HTTP 403)"
     }
   },
+  "sast_evidence": [
+    {
+      "tool": "Trivy",
+      "kind": "workflow",
+      "snippet": "uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0",
+      "file": ".github/workflows/analysis.yml",
+      "line": 32
+    },
+    {
+      "tool": "CodeQL",
+      "kind": "default-setup",
+      "snippet": "dynamic/github-code-scanning/codeql",
+      "detail": "GitHub code scanning default setup (dynamic/github-code-scanning/codeql); not stored in the repository"
+    }
+  ],
   "generator": "scripts/compile-findings.py"
 }

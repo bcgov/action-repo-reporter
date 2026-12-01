@@ -1,6 +1,6 @@
 {
   "repository": "bcgov/pubcode",
-  "commit": "6fffc5f65f6fb5be234d890d47677bc76570c745",
+  "commit": "03ff085545f27b3c801c04d525647f5cbdcaf625",
   "components": [
     {
       "id": "frontend-web-server",
@@ -159,8 +159,8 @@
     ]
   },
   "vex_summary": {
-    "total_dependency_findings": 4,
-    "reachable_findings": 4,
+    "total_dependency_findings": 3,
+    "reachable_findings": 3,
     "unreachable_findings": 0,
     "unassessed_findings": 0,
     "reachable_packages": [
@@ -169,33 +169,7 @@
     "unreachable_packages": [],
     "unassessed_packages": []
   },
-  "attack_chains": [
-    {
-      "id": "CHAIN-001",
-      "title": "[api] Credential Disclosure to Unauthorized State Mutation",
-      "severity": "Critical",
-      "component": "api",
-      "findings": [
-        "DATA-001",
-        "AUTHZ-001"
-      ],
-      "stages": [
-        {
-          "stage": "Credential Harvesting",
-          "finding_id": "DATA-001",
-          "description": "Raw HTTP client error object passed directly to logger"
-        },
-        {
-          "stage": "Privilege Exploitation",
-          "finding_id": "AUTHZ-001",
-          "description": "Unauthenticated mutating route in Express (POST /bulk-load)"
-        }
-      ],
-      "narrative": "In component 'api', an attacker harvesting leaked authorization tokens or credentials via DATA-001 can execute state-changing actions via unguarded mutating endpoint AUTHZ-001 without triggering access control defenses.",
-      "remediation": "Redact sensitive log outputs and enforce controller/route guard decorators.",
-      "mermaid": "graph LR\n    S1[\"DATA-001: Credential Harvesting<br/><i>Raw HTTP client error object passed di</i>\"]\n    S2[\"AUTHZ-001: Privilege Exploitation<br/><i>Unauthenticated mutating route in Expr</i>\"]\n    S1 -->|enables| S2\n    S2 -->|Impact| Target[\"[api] Credential Disclosure to Unauthorized State Mutation\"]"
-    }
-  ],
+  "attack_chains": [],
   "findings": [
     {
       "id": "AUTHZ-001",
@@ -246,978 +220,6 @@
       "component": "api"
     },
     {
-      "id": "CICD-016",
-      "domain": "CICD",
-      "severity": "High",
-      "title": "This workflow uses `secrets: inherit` to pass all of the calling workflow's secrets to a reusable workflow. This violates the principle of least privilege becau",
-      "evidence": [
-        {
-          "file": ".github/workflows/merge.yml",
-          "line": 75,
-          "snippet": "[redacted: possible credential]"
-        }
-      ],
-      "impact": "This workflow uses `secrets: inherit` to pass all of the calling workflow's secrets to a reusable workflow. This violates the principle of least privilege because the called workflow receives access to every secret in the repository, not ju CWE: CWE-250",
-      "recommendation": "Follow Semgrep rule guidance for yaml.github-actions.security.secrets-inherit.secrets-inherit: https://docs.github.com/en/actions/sharing-automations/reusing-workflows#passing-inputs-and-secrets-to-a-reusable-workflow",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-250"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "CICD-017",
-      "domain": "CICD",
-      "severity": "High",
-      "title": "This workflow uses `secrets: inherit` to pass all of the calling workflow's secrets to a reusable workflow. This violates the principle of least privilege becau",
-      "evidence": [
-        {
-          "file": ".github/workflows/merge.yml",
-          "line": 98,
-          "snippet": "[redacted: possible credential]"
-        }
-      ],
-      "impact": "This workflow uses `secrets: inherit` to pass all of the calling workflow's secrets to a reusable workflow. This violates the principle of least privilege because the called workflow receives access to every secret in the repository, not ju CWE: CWE-250",
-      "recommendation": "Follow Semgrep rule guidance for yaml.github-actions.security.secrets-inherit.secrets-inherit: https://docs.github.com/en/actions/sharing-automations/reusing-workflows#passing-inputs-and-secrets-to-a-reusable-workflow",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-250"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "CICD-019",
-      "domain": "CICD",
-      "severity": "High",
-      "title": "This workflow uses `secrets: inherit` to pass all of the calling workflow's secrets to a reusable workflow. This violates the principle of least privilege becau",
-      "evidence": [
-        {
-          "file": ".github/workflows/pr-open.yml",
-          "line": 48,
-          "snippet": "[redacted: possible credential]"
-        }
-      ],
-      "impact": "This workflow uses `secrets: inherit` to pass all of the calling workflow's secrets to a reusable workflow. This violates the principle of least privilege because the called workflow receives access to every secret in the repository, not ju CWE: CWE-250",
-      "recommendation": "Follow Semgrep rule guidance for yaml.github-actions.security.secrets-inherit.secrets-inherit: https://docs.github.com/en/actions/sharing-automations/reusing-workflows#passing-inputs-and-secrets-to-a-reusable-workflow",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-250"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "CICD-001",
-      "domain": "CICD",
-      "severity": "Medium",
-      "title": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014",
-      "evidence": [
-        {
-          "file": ".github/workflows/.deploy.yml",
-          "line": 64,
-          "snippet": "- uses: actions/checkout@v7"
-        }
-      ],
-      "impact": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014 as seen in the trivy-action and kics-github-action compromises. Pin the referen CWE: CWE-1357, CWE-353",
-      "recommendation": "Follow Semgrep rule guidance for yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag: https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions#using-third-party-actions",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-1357",
-        "CWE-353"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "CICD-002",
-      "domain": "CICD",
-      "severity": "Medium",
-      "title": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014",
-      "evidence": [
-        {
-          "file": ".github/workflows/.tests.yml",
-          "line": 24,
-          "snippet": "- uses: actions/checkout@v7"
-        }
-      ],
-      "impact": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014 as seen in the trivy-action and kics-github-action compromises. Pin the referen CWE: CWE-1357, CWE-353",
-      "recommendation": "Follow Semgrep rule guidance for yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag: https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions#using-third-party-actions",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-1357",
-        "CWE-353"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "CICD-003",
-      "domain": "CICD",
-      "severity": "Medium",
-      "title": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014",
-      "evidence": [
-        {
-          "file": ".github/workflows/.tests.yml",
-          "line": 31,
-          "snippet": "- uses: actions/upload-artifact@v7"
-        }
-      ],
-      "impact": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014 as seen in the trivy-action and kics-github-action compromises. Pin the referen CWE: CWE-1357, CWE-353",
-      "recommendation": "Follow Semgrep rule guidance for yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag: https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions#using-third-party-actions",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-1357",
-        "CWE-353"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "CICD-004",
-      "domain": "CICD",
-      "severity": "Medium",
-      "title": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014",
-      "evidence": [
-        {
-          "file": ".github/workflows/analysis.yml",
-          "line": 29,
-          "snippet": "- uses: actions/checkout@v7"
-        }
-      ],
-      "impact": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014 as seen in the trivy-action and kics-github-action compromises. Pin the referen CWE: CWE-1357, CWE-353",
-      "recommendation": "Follow Semgrep rule guidance for yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag: https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions#using-third-party-actions",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-1357",
-        "CWE-353"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "CICD-005",
-      "domain": "CICD",
-      "severity": "Medium",
-      "title": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014",
-      "evidence": [
-        {
-          "file": ".github/workflows/analysis.yml",
-          "line": 45,
-          "snippet": "uses: github/codeql-action/upload-sarif@v4"
-        }
-      ],
-      "impact": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014 as seen in the trivy-action and kics-github-action compromises. Pin the referen CWE: CWE-1357, CWE-353",
-      "recommendation": "Follow Semgrep rule guidance for yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag: https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions#using-third-party-actions",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-1357",
-        "CWE-353"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "CICD-006",
-      "domain": "CICD",
-      "severity": "Medium",
-      "title": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014",
-      "evidence": [
-        {
-          "file": ".github/workflows/analysis.yml",
-          "line": 53,
-          "snippet": "uses: github/codeql-action/upload-sarif@v4"
-        }
-      ],
-      "impact": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014 as seen in the trivy-action and kics-github-action compromises. Pin the referen CWE: CWE-1357, CWE-353",
-      "recommendation": "Follow Semgrep rule guidance for yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag: https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions#using-third-party-actions",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-1357",
-        "CWE-353"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "CICD-007",
-      "domain": "CICD",
-      "severity": "Medium",
-      "title": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014",
-      "evidence": [
-        {
-          "file": ".github/workflows/analysis.yml",
-          "line": 77,
-          "snippet": "- uses: actions/checkout@v7"
-        }
-      ],
-      "impact": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014 as seen in the trivy-action and kics-github-action compromises. Pin the referen CWE: CWE-1357, CWE-353",
-      "recommendation": "Follow Semgrep rule guidance for yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag: https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions#using-third-party-actions",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-1357",
-        "CWE-353"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "CICD-008",
-      "domain": "CICD",
-      "severity": "Medium",
-      "title": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014",
-      "evidence": [
-        {
-          "file": ".github/workflows/analysis.yml",
-          "line": 78,
-          "snippet": "- uses: actions/setup-node@v7"
-        }
-      ],
-      "impact": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014 as seen in the trivy-action and kics-github-action compromises. Pin the referen CWE: CWE-1357, CWE-353",
-      "recommendation": "Follow Semgrep rule guidance for yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag: https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions#using-third-party-actions",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-1357",
-        "CWE-353"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "CICD-009",
-      "domain": "CICD",
-      "severity": "Medium",
-      "title": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014",
-      "evidence": [
-        {
-          "file": ".github/workflows/analysis.yml",
-          "line": 100,
-          "snippet": "- uses: actions/checkout@v7"
-        }
-      ],
-      "impact": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014 as seen in the trivy-action and kics-github-action compromises. Pin the referen CWE: CWE-1357, CWE-353",
-      "recommendation": "Follow Semgrep rule guidance for yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag: https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions#using-third-party-actions",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-1357",
-        "CWE-353"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "CICD-010",
-      "domain": "CICD",
-      "severity": "Medium",
-      "title": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014",
-      "evidence": [
-        {
-          "file": ".github/workflows/analysis.yml",
-          "line": 101,
-          "snippet": "- uses: actions/setup-node@v7"
-        }
-      ],
-      "impact": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014 as seen in the trivy-action and kics-github-action compromises. Pin the referen CWE: CWE-1357, CWE-353",
-      "recommendation": "Follow Semgrep rule guidance for yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag: https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions#using-third-party-actions",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-1357",
-        "CWE-353"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "CICD-011",
-      "domain": "CICD",
-      "severity": "Medium",
-      "title": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014",
-      "evidence": [
-        {
-          "file": ".github/workflows/analysis.yml",
-          "line": 117,
-          "snippet": "- uses: actions/checkout@v7"
-        }
-      ],
-      "impact": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014 as seen in the trivy-action and kics-github-action compromises. Pin the referen CWE: CWE-1357, CWE-353",
-      "recommendation": "Follow Semgrep rule guidance for yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag: https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions#using-third-party-actions",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-1357",
-        "CWE-353"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "CICD-012",
-      "domain": "CICD",
-      "severity": "Medium",
-      "title": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014",
-      "evidence": [
-        {
-          "file": ".github/workflows/analysis.yml",
-          "line": 118,
-          "snippet": "- uses: actions/setup-node@v7"
-        }
-      ],
-      "impact": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014 as seen in the trivy-action and kics-github-action compromises. Pin the referen CWE: CWE-1357, CWE-353",
-      "recommendation": "Follow Semgrep rule guidance for yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag: https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions#using-third-party-actions",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-1357",
-        "CWE-353"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "CICD-013",
-      "domain": "CICD",
-      "severity": "Medium",
-      "title": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014",
-      "evidence": [
-        {
-          "file": ".github/workflows/analysis.yml",
-          "line": 132,
-          "snippet": "- uses: actions/checkout@v7"
-        }
-      ],
-      "impact": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014 as seen in the trivy-action and kics-github-action compromises. Pin the referen CWE: CWE-1357, CWE-353",
-      "recommendation": "Follow Semgrep rule guidance for yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag: https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions#using-third-party-actions",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-1357",
-        "CWE-353"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "CICD-014",
-      "domain": "CICD",
-      "severity": "Medium",
-      "title": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014",
-      "evidence": [
-        {
-          "file": ".github/workflows/merge.yml",
-          "line": 29,
-          "snippet": "- uses: actions/checkout@v7"
-        }
-      ],
-      "impact": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014 as seen in the trivy-action and kics-github-action compromises. Pin the referen CWE: CWE-1357, CWE-353",
-      "recommendation": "Follow Semgrep rule guidance for yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag: https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions#using-third-party-actions",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-1357",
-        "CWE-353"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "CICD-015",
-      "domain": "CICD",
-      "severity": "Medium",
-      "title": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014",
-      "evidence": [
-        {
-          "file": ".github/workflows/merge.yml",
-          "line": 53,
-          "snippet": "- uses: actions/checkout@v7"
-        }
-      ],
-      "impact": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014 as seen in the trivy-action and kics-github-action compromises. Pin the referen CWE: CWE-1357, CWE-353",
-      "recommendation": "Follow Semgrep rule guidance for yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag: https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions#using-third-party-actions",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-1357",
-        "CWE-353"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "CICD-018",
-      "domain": "CICD",
-      "severity": "Medium",
-      "title": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014",
-      "evidence": [
-        {
-          "file": ".github/workflows/pr-open.yml",
-          "line": 27,
-          "snippet": "- uses: actions/checkout@v7"
-        }
-      ],
-      "impact": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014 as seen in the trivy-action and kics-github-action compromises. Pin the referen CWE: CWE-1357, CWE-353",
-      "recommendation": "Follow Semgrep rule guidance for yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag: https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions#using-third-party-actions",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-1357",
-        "CWE-353"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "CICD-020",
-      "domain": "CICD",
-      "severity": "Medium",
-      "title": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014",
-      "evidence": [
-        {
-          "file": ".github/workflows/pr-open.yml",
-          "line": 86,
-          "snippet": "- uses: actions/checkout@v7"
-        }
-      ],
-      "impact": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014 as seen in the trivy-action and kics-github-action compromises. Pin the referen CWE: CWE-1357, CWE-353",
-      "recommendation": "Follow Semgrep rule guidance for yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag: https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions#using-third-party-actions",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-1357",
-        "CWE-353"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "CICD-021",
-      "domain": "CICD",
-      "severity": "Medium",
-      "title": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014",
-      "evidence": [
-        {
-          "file": ".github/workflows/pr-open.yml",
-          "line": 87,
-          "snippet": "- uses: actions/setup-node@v7"
-        }
-      ],
-      "impact": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014 as seen in the trivy-action and kics-github-action compromises. Pin the referen CWE: CWE-1357, CWE-353",
-      "recommendation": "Follow Semgrep rule guidance for yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag: https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions#using-third-party-actions",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-1357",
-        "CWE-353"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "CICD-022",
-      "domain": "CICD",
-      "severity": "Medium",
-      "title": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014",
-      "evidence": [
-        {
-          "file": ".github/workflows/scheduled.yml",
-          "line": 31,
-          "snippet": "uses: actions/checkout@v7"
-        }
-      ],
-      "impact": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014 as seen in the trivy-action and kics-github-action compromises. Pin the referen CWE: CWE-1357, CWE-353",
-      "recommendation": "Follow Semgrep rule guidance for yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag: https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions#using-third-party-actions",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-1357",
-        "CWE-353"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "CICD-023",
-      "domain": "CICD",
-      "severity": "Medium",
-      "title": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014",
-      "evidence": [
-        {
-          "file": ".github/workflows/scheduled.yml",
-          "line": 34,
-          "snippet": "uses: actions/setup-node@v7"
-        }
-      ],
-      "impact": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014 as seen in the trivy-action and kics-github-action compromises. Pin the referen CWE: CWE-1357, CWE-353",
-      "recommendation": "Follow Semgrep rule guidance for yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag: https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions#using-third-party-actions",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-1357",
-        "CWE-353"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "CICD-024",
-      "domain": "CICD",
-      "severity": "Medium",
-      "title": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014",
-      "evidence": [
-        {
-          "file": ".github/workflows/scheduled.yml",
-          "line": 38,
-          "snippet": "- uses: actions/cache@v6"
-        }
-      ],
-      "impact": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014 as seen in the trivy-action and kics-github-action compromises. Pin the referen CWE: CWE-1357, CWE-353",
-      "recommendation": "Follow Semgrep rule guidance for yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag: https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions#using-third-party-actions",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-1357",
-        "CWE-353"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "CICD-025",
-      "domain": "CICD",
-      "severity": "Medium",
-      "title": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014",
-      "evidence": [
-        {
-          "file": ".github/workflows/scheduled.yml",
-          "line": 73,
-          "snippet": "uses: actions/checkout@v7"
-        }
-      ],
-      "impact": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014 as seen in the trivy-action and kics-github-action compromises. Pin the referen CWE: CWE-1357, CWE-353",
-      "recommendation": "Follow Semgrep rule guidance for yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag: https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions#using-third-party-actions",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-1357",
-        "CWE-353"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "CICD-026",
-      "domain": "CICD",
-      "severity": "Medium",
-      "title": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014",
-      "evidence": [
-        {
-          "file": ".github/workflows/scheduled.yml",
-          "line": 76,
-          "snippet": "uses: actions/setup-node@v7"
-        }
-      ],
-      "impact": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014 as seen in the trivy-action and kics-github-action compromises. Pin the referen CWE: CWE-1357, CWE-353",
-      "recommendation": "Follow Semgrep rule guidance for yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag: https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions#using-third-party-actions",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-1357",
-        "CWE-353"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "CICD-027",
-      "domain": "CICD",
-      "severity": "Medium",
-      "title": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014",
-      "evidence": [
-        {
-          "file": ".github/workflows/scheduled.yml",
-          "line": 83,
-          "snippet": "- uses: actions/cache@v6"
-        }
-      ],
-      "impact": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014 as seen in the trivy-action and kics-github-action compromises. Pin the referen CWE: CWE-1357, CWE-353",
-      "recommendation": "Follow Semgrep rule guidance for yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag: https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions#using-third-party-actions",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-1357",
-        "CWE-353"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "CICD-028",
-      "domain": "CICD",
-      "severity": "Medium",
-      "title": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014",
-      "evidence": [
-        {
-          "file": ".github/workflows/scheduled.yml",
-          "line": 126,
-          "snippet": "uses: actions/checkout@v7"
-        }
-      ],
-      "impact": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014 as seen in the trivy-action and kics-github-action compromises. Pin the referen CWE: CWE-1357, CWE-353",
-      "recommendation": "Follow Semgrep rule guidance for yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag: https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions#using-third-party-actions",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-1357",
-        "CWE-353"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "CICD-029",
-      "domain": "CICD",
-      "severity": "Medium",
-      "title": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014",
-      "evidence": [
-        {
-          "file": ".github/workflows/scheduled.yml",
-          "line": 129,
-          "snippet": "uses: actions/setup-node@v7"
-        }
-      ],
-      "impact": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014 as seen in the trivy-action and kics-github-action compromises. Pin the referen CWE: CWE-1357, CWE-353",
-      "recommendation": "Follow Semgrep rule guidance for yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag: https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions#using-third-party-actions",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-1357",
-        "CWE-353"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "CICD-030",
-      "domain": "CICD",
-      "severity": "Medium",
-      "title": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014",
-      "evidence": [
-        {
-          "file": ".github/workflows/scheduled.yml",
-          "line": 133,
-          "snippet": "- uses: actions/cache@v6"
-        }
-      ],
-      "impact": "GitHub Actions step uses a mutable tag or branch reference. Tags and branch names can be silently repointed by the action owner, enabling supply-chain attacks \u2014 as seen in the trivy-action and kics-github-action compromises. Pin the referen CWE: CWE-1357, CWE-353",
-      "recommendation": "Follow Semgrep rule guidance for yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag: https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions#using-third-party-actions",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-1357",
-        "CWE-353"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "DATA-001",
-      "domain": "DATA",
-      "severity": "Medium",
-      "title": "Raw HTTP client error object passed directly to logger",
-      "evidence": [
-        {
-          "file": "api/src/email/ches-service.js",
-          "line": 29,
-          "snippet": "console.error(SERVICE, e);"
-        }
-      ],
-      "impact": "Serializing raw HTTP client error objects directly to logs exposes full request configurations, which frequently contain Authorization headers and Bearer tokens.",
-      "recommendation": "Log only `error.message` or `error.code` rather than serializing the entire HTTP error object.",
-      "source": "semantic-analyzer",
-      "cwe": [
-        "CWE-532"
-      ],
-      "owasp": [
-        "A09 Security Logging and Monitoring Failures"
-      ],
-      "component": "api"
-    },
-    {
-      "id": "DATA-002",
-      "domain": "DATA",
-      "severity": "Medium",
-      "title": "Raw HTTP client error object passed directly to logger",
-      "evidence": [
-        {
-          "file": "api/src/email/ches-service.js",
-          "line": 55,
-          "snippet": "console.error(SERVICE, e);"
-        }
-      ],
-      "impact": "Serializing raw HTTP client error objects directly to logs exposes full request configurations, which frequently contain Authorization headers and Bearer tokens.",
-      "recommendation": "Log only `error.message` or `error.code` rather than serializing the entire HTTP error object.",
-      "source": "semantic-analyzer",
-      "cwe": [
-        "CWE-532"
-      ],
-      "owasp": [
-        "A09 Security Logging and Monitoring Failures"
-      ],
-      "component": "api"
-    },
-    {
-      "id": "DATA-003",
-      "domain": "DATA",
-      "severity": "Medium",
-      "title": "Raw HTTP client error object passed directly to logger",
-      "evidence": [
-        {
-          "file": "api/src/email/ches-service.js",
-          "line": 84,
-          "snippet": "console.error(SERVICE, e);"
-        }
-      ],
-      "impact": "Serializing raw HTTP client error objects directly to logs exposes full request configurations, which frequently contain Authorization headers and Bearer tokens.",
-      "recommendation": "Log only `error.message` or `error.code` rather than serializing the entire HTTP error object.",
-      "source": "semantic-analyzer",
-      "cwe": [
-        "CWE-532"
-      ],
-      "owasp": [
-        "A09 Security Logging and Monitoring Failures"
-      ],
-      "component": "api"
-    },
-    {
-      "id": "DATA-004",
-      "domain": "DATA",
-      "severity": "Medium",
-      "title": "Raw HTTP client error object passed directly to logger",
-      "evidence": [
-        {
-          "file": "api/src/email/ches-service.js",
-          "line": 103,
-          "snippet": "console.error(e);"
-        }
-      ],
-      "impact": "Serializing raw HTTP client error objects directly to logs exposes full request configurations, which frequently contain Authorization headers and Bearer tokens.",
-      "recommendation": "Log only `error.message` or `error.code` rather than serializing the entire HTTP error object.",
-      "source": "semantic-analyzer",
-      "cwe": [
-        "CWE-532"
-      ],
-      "owasp": [
-        "A09 Security Logging and Monitoring Failures"
-      ],
-      "component": "api"
-    },
-    {
-      "id": "DATA-005",
-      "domain": "DATA",
-      "severity": "Medium",
-      "title": "Raw HTTP client error object passed directly to logger",
-      "evidence": [
-        {
-          "file": "api/src/email/ches-service.js",
-          "line": 123,
-          "snippet": "console.error(SERVICE, e);"
-        }
-      ],
-      "impact": "Serializing raw HTTP client error objects directly to logs exposes full request configurations, which frequently contain Authorization headers and Bearer tokens.",
-      "recommendation": "Log only `error.message` or `error.code` rather than serializing the entire HTTP error object.",
-      "source": "semantic-analyzer",
-      "cwe": [
-        "CWE-532"
-      ],
-      "owasp": [
-        "A09 Security Logging and Monitoring Failures"
-      ],
-      "component": "api"
-    },
-    {
-      "id": "DATA-006",
-      "domain": "DATA",
-      "severity": "Medium",
-      "title": "Raw HTTP client error object passed directly to logger",
-      "evidence": [
-        {
-          "file": "api/src/email/ches-service.js",
-          "line": 142,
-          "snippet": "console.error(SERVICE, e);"
-        }
-      ],
-      "impact": "Serializing raw HTTP client error objects directly to logs exposes full request configurations, which frequently contain Authorization headers and Bearer tokens.",
-      "recommendation": "Log only `error.message` or `error.code` rather than serializing the entire HTTP error object.",
-      "source": "semantic-analyzer",
-      "cwe": [
-        "CWE-532"
-      ],
-      "owasp": [
-        "A09 Security Logging and Monitoring Failures"
-      ],
-      "component": "api"
-    },
-    {
-      "id": "DATA-007",
-      "domain": "DATA",
-      "severity": "Medium",
-      "title": "Raw HTTP client error object passed directly to logger",
-      "evidence": [
-        {
-          "file": "api/src/email/ches-service.js",
-          "line": 171,
-          "snippet": "console.error(SERVICE, e);"
-        }
-      ],
-      "impact": "Serializing raw HTTP client error objects directly to logs exposes full request configurations, which frequently contain Authorization headers and Bearer tokens.",
-      "recommendation": "Log only `error.message` or `error.code` rather than serializing the entire HTTP error object.",
-      "source": "semantic-analyzer",
-      "cwe": [
-        "CWE-532"
-      ],
-      "owasp": [
-        "A09 Security Logging and Monitoring Failures"
-      ],
-      "component": "api"
-    },
-    {
-      "id": "DATA-008",
-      "domain": "DATA",
-      "severity": "Medium",
-      "title": "Raw HTTP client error object passed directly to logger",
-      "evidence": [
-        {
-          "file": "api/src/services/pub-code-service.js",
-          "line": 38,
-          "snippet": "logger.error(\"bulkLoad: \", e);"
-        }
-      ],
-      "impact": "Serializing raw HTTP client error objects directly to logs exposes full request configurations, which frequently contain Authorization headers and Bearer tokens.",
-      "recommendation": "Log only `error.message` or `error.code` rather than serializing the entire HTTP error object.",
-      "source": "semantic-analyzer",
-      "cwe": [
-        "CWE-532"
-      ],
-      "owasp": [
-        "A09 Security Logging and Monitoring Failures"
-      ],
-      "component": "api"
-    },
-    {
-      "id": "DATA-009",
-      "domain": "DATA",
-      "severity": "Medium",
-      "title": "Raw HTTP client error object passed directly to logger",
-      "evidence": [
-        {
-          "file": "api/src/services/pub-code-service.js",
-          "line": 55,
-          "snippet": "logger.error(\"bulkLoad: \", error);"
-        }
-      ],
-      "impact": "Serializing raw HTTP client error objects directly to logs exposes full request configurations, which frequently contain Authorization headers and Bearer tokens.",
-      "recommendation": "Log only `error.message` or `error.code` rather than serializing the entire HTTP error object.",
-      "source": "semantic-analyzer",
-      "cwe": [
-        "CWE-532"
-      ],
-      "owasp": [
-        "A09 Security Logging and Monitoring Failures"
-      ],
-      "component": "api"
-    },
-    {
-      "id": "DATA-010",
-      "domain": "DATA",
-      "severity": "Medium",
-      "title": "Raw HTTP client error object passed directly to logger",
-      "evidence": [
-        {
-          "file": "api/src/services/pub-code-service.js",
-          "line": 61,
-          "snippet": "logger.error(\"bulkLoad: \", e);"
-        }
-      ],
-      "impact": "Serializing raw HTTP client error objects directly to logs exposes full request configurations, which frequently contain Authorization headers and Bearer tokens.",
-      "recommendation": "Log only `error.message` or `error.code` rather than serializing the entire HTTP error object.",
-      "source": "semantic-analyzer",
-      "cwe": [
-        "CWE-532"
-      ],
-      "owasp": [
-        "A09 Security Logging and Monitoring Failures"
-      ],
-      "component": "api"
-    },
-    {
-      "id": "DATA-011",
-      "domain": "DATA",
-      "severity": "Medium",
-      "title": "Raw HTTP client error object passed directly to logger",
-      "evidence": [
-        {
-          "file": "api/src/services/pub-code-service.js",
-          "line": 72,
-          "snippet": "logger.error(\"readAll: \", error);"
-        }
-      ],
-      "impact": "Serializing raw HTTP client error objects directly to logs exposes full request configurations, which frequently contain Authorization headers and Bearer tokens.",
-      "recommendation": "Log only `error.message` or `error.code` rather than serializing the entire HTTP error object.",
-      "source": "semantic-analyzer",
-      "cwe": [
-        "CWE-532"
-      ],
-      "owasp": [
-        "A09 Security Logging and Monitoring Failures"
-      ],
-      "component": "api"
-    },
-    {
-      "id": "DATA-012",
-      "domain": "DATA",
-      "severity": "Medium",
-      "title": "Raw HTTP client error object passed directly to logger",
-      "evidence": [
-        {
-          "file": "api/src/services/pub-code-service.js",
-          "line": 78,
-          "snippet": "logger.error(\"bulkLoad: \", e);"
-        }
-      ],
-      "impact": "Serializing raw HTTP client error objects directly to logs exposes full request configurations, which frequently contain Authorization headers and Bearer tokens.",
-      "recommendation": "Log only `error.message` or `error.code` rather than serializing the entire HTTP error object.",
-      "source": "semantic-analyzer",
-      "cwe": [
-        "CWE-532"
-      ],
-      "owasp": [
-        "A09 Security Logging and Monitoring Failures"
-      ],
-      "component": "api"
-    },
-    {
-      "id": "DATA-013",
-      "domain": "DATA",
-      "severity": "Medium",
-      "title": "Raw HTTP client error object passed directly to logger",
-      "evidence": [
-        {
-          "file": "api/src/services/pub-code-service.js",
-          "line": 91,
-          "snippet": "logger.error(\"findById: \", error);"
-        }
-      ],
-      "impact": "Serializing raw HTTP client error objects directly to logs exposes full request configurations, which frequently contain Authorization headers and Bearer tokens.",
-      "recommendation": "Log only `error.message` or `error.code` rather than serializing the entire HTTP error object.",
-      "source": "semantic-analyzer",
-      "cwe": [
-        "CWE-532"
-      ],
-      "owasp": [
-        "A09 Security Logging and Monitoring Failures"
-      ],
-      "component": "api"
-    },
-    {
-      "id": "DATA-014",
-      "domain": "DATA",
-      "severity": "Medium",
-      "title": "Raw HTTP client error object passed directly to logger",
-      "evidence": [
-        {
-          "file": "api/src/services/pub-code-service.js",
-          "line": 100,
-          "snippet": "logger.error(\"health: \", error);"
-        }
-      ],
-      "impact": "Serializing raw HTTP client error objects directly to logs exposes full request configurations, which frequently contain Authorization headers and Bearer tokens.",
-      "recommendation": "Log only `error.message` or `error.code` rather than serializing the entire HTTP error object.",
-      "source": "semantic-analyzer",
-      "cwe": [
-        "CWE-532"
-      ],
-      "owasp": [
-        "A09 Security Logging and Monitoring Failures"
-      ],
-      "component": "api"
-    },
-    {
-      "id": "DATA-015",
-      "domain": "DATA",
-      "severity": "Medium",
-      "title": "Raw HTTP client error object passed directly to logger",
-      "evidence": [
-        {
-          "file": "api/src/services/pub-code-service.js",
-          "line": 116,
-          "snippet": "logger.error(\"softDeleteRepo: \", error);"
-        }
-      ],
-      "impact": "Serializing raw HTTP client error objects directly to logs exposes full request configurations, which frequently contain Authorization headers and Bearer tokens.",
-      "recommendation": "Log only `error.message` or `error.code` rather than serializing the entire HTTP error object.",
-      "source": "semantic-analyzer",
-      "cwe": [
-        "CWE-532"
-      ],
-      "owasp": [
-        "A09 Security Logging and Monitoring Failures"
-      ],
-      "component": "api"
-    },
-    {
       "id": "DEPS-001",
       "domain": "DEPS",
       "severity": "Medium",
@@ -1233,6 +235,11 @@
       "recommendation": "Upgrade minimatch from 10.2.6 to a patched release per GHSA-g3hv-75wg-m249.",
       "source": "osv-scanner",
       "package": "minimatch",
+      "dependency_scope": "development",
+      "advisory_ids": [
+        "GHSA-g3hv-75wg-m249",
+        "CVE-2026-118764"
+      ],
       "cwe": [
         "CWE-405"
       ],
@@ -1257,6 +264,11 @@
       "recommendation": "Upgrade minimatch from 10.2.6 to a patched release per GHSA-g3hv-75wg-m249.",
       "source": "osv-scanner",
       "package": "minimatch",
+      "dependency_scope": "development",
+      "advisory_ids": [
+        "GHSA-g3hv-75wg-m249",
+        "CVE-2026-118764"
+      ],
       "cwe": [
         "CWE-405"
       ],
@@ -1272,30 +284,6 @@
       "title": "minimatch 10.2.6 affected by GHSA-g3hv-75wg-m249",
       "evidence": [
         {
-          "file": "frontend/package-lock.json",
-          "line": 3376,
-          "snippet": "\"node_modules/eslint-plugin-react/node_modules/minimatch\": {"
-        }
-      ],
-      "impact": "minimatch has potential denial of service via globparts amplification CWE: CWE-405 Aliases: CVE-2026-118764.",
-      "recommendation": "Upgrade minimatch from 10.2.6 to a patched release per GHSA-g3hv-75wg-m249.",
-      "source": "osv-scanner",
-      "package": "minimatch",
-      "cwe": [
-        "CWE-405"
-      ],
-      "component": "frontend",
-      "reachability": "reachable",
-      "vex_status": "affected",
-      "vex_justification": "Transitively reachable via imported package 'eslint-plugin-react'."
-    },
-    {
-      "id": "DEPS-004",
-      "domain": "DEPS",
-      "severity": "Medium",
-      "title": "minimatch 10.2.6 affected by GHSA-g3hv-75wg-m249",
-      "evidence": [
-        {
           "file": "utilities/remove-deleted-pubcode/package-lock.json",
           "line": 552,
           "snippet": "\"node_modules/minimatch\": {"
@@ -1305,6 +293,11 @@
       "recommendation": "Upgrade minimatch from 10.2.6 to a patched release per GHSA-g3hv-75wg-m249.",
       "source": "osv-scanner",
       "package": "minimatch",
+      "dependency_scope": "development",
+      "advisory_ids": [
+        "GHSA-g3hv-75wg-m249",
+        "CVE-2026-118764"
+      ],
       "cwe": [
         "CWE-405"
       ],
@@ -1534,98 +527,6 @@
       "component": "database"
     },
     {
-      "id": "INFRA-015",
-      "domain": "INFRA",
-      "severity": "Medium",
-      "title": "Restrict container images to trusted registries",
-      "evidence": [
-        {
-          "file": "charts/pubcode/templates/api/templates/deployment.yml",
-          "line": 36,
-          "snippet": "allowPrivilegeEscalation: false"
-        }
-      ],
-      "impact": "Container api in deployment pubcode-api (namespace: null) uses an image from an untrusted registry.",
-      "recommendation": "Use images from trusted registries.",
-      "source": "trivy",
-      "cwe": [
-        "CWE-16"
-      ],
-      "owasp": [
-        "A05 Security Misconfiguration"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "INFRA-022",
-      "domain": "INFRA",
-      "severity": "Medium",
-      "title": "Restrict container images to trusted registries",
-      "evidence": [
-        {
-          "file": "charts/pubcode/templates/database/templates/sfs.yml",
-          "line": 61,
-          "snippet": "image: \"{{- if and $c.registry $c.repository -}}{{ tpl $c.registry $ }}/{{ tpl $c.repository $ }}/{{ tpl $c.image $ }}{{- else if $c.registry -}}{{ tpl $c.registry $ }}/{{ tpl $c.image $ }}{{- else -}"
-        }
-      ],
-      "impact": "Container database in statefulset pubcode-database (namespace: null) uses an image from an untrusted registry.",
-      "recommendation": "Use images from trusted registries.",
-      "source": "trivy",
-      "cwe": [
-        "CWE-16"
-      ],
-      "owasp": [
-        "A05 Security Misconfiguration"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "INFRA-023",
-      "domain": "INFRA",
-      "severity": "Medium",
-      "title": "Restrict container images to trusted registries",
-      "evidence": [
-        {
-          "file": "charts/pubcode/templates/database/templates/sfs.yml",
-          "line": 35,
-          "snippet": "readOnlyRootFilesystem: true"
-        }
-      ],
-      "impact": "Container database-init in statefulset pubcode-database (namespace: null) uses an image from an untrusted registry.",
-      "recommendation": "Use images from trusted registries.",
-      "source": "trivy",
-      "cwe": [
-        "CWE-16"
-      ],
-      "owasp": [
-        "A05 Security Misconfiguration"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "INFRA-027",
-      "domain": "INFRA",
-      "severity": "Medium",
-      "title": "Restrict container images to trusted registries",
-      "evidence": [
-        {
-          "file": "charts/pubcode/templates/frontend/templates/deployment.yaml",
-          "line": 36,
-          "snippet": "runAsNonRoot: {{ default true $c.securityContext.runAsNonRoot }}"
-        }
-      ],
-      "impact": "Container frontend in deployment pubcode-frontend (namespace: null) uses an image from an untrusted registry.",
-      "recommendation": "Use images from trusted registries.",
-      "source": "trivy",
-      "cwe": [
-        "CWE-16"
-      ],
-      "owasp": [
-        "A05 Security Misconfiguration"
-      ],
-      "component": "root"
-    },
-    {
       "id": "INJ-002",
       "domain": "INJ",
       "severity": "Medium",
@@ -1644,282 +545,6 @@
         "CWE-319"
       ],
       "component": "api"
-    },
-    {
-      "id": "INFRA-012",
-      "domain": "INFRA",
-      "severity": "Low",
-      "title": "CPU not limited",
-      "evidence": [
-        {
-          "file": "charts/pubcode/templates/api/templates/deployment.yml",
-          "line": 36,
-          "snippet": "allowPrivilegeEscalation: false"
-        }
-      ],
-      "impact": "Container 'api' of Deployment 'pubcode-api' should set 'resources.limits.cpu'",
-      "recommendation": "Set a limit value under 'containers[].resources.limits.cpu'.",
-      "source": "trivy",
-      "cwe": [
-        "CWE-16"
-      ],
-      "owasp": [
-        "A05 Security Misconfiguration"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "INFRA-013",
-      "domain": "INFRA",
-      "severity": "Low",
-      "title": "Runs with UID <= 10000",
-      "evidence": [
-        {
-          "file": "charts/pubcode/templates/api/templates/deployment.yml",
-          "line": 36,
-          "snippet": "allowPrivilegeEscalation: false"
-        }
-      ],
-      "impact": "Container 'api' of Deployment 'pubcode-api' should set 'securityContext.runAsUser' > 10000",
-      "recommendation": "Set 'containers[].securityContext.runAsUser' to an integer > 10000.",
-      "source": "trivy",
-      "cwe": [
-        "CWE-16"
-      ],
-      "owasp": [
-        "A05 Security Misconfiguration"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "INFRA-014",
-      "domain": "INFRA",
-      "severity": "Low",
-      "title": "Runs with GID <= 10000",
-      "evidence": [
-        {
-          "file": "charts/pubcode/templates/api/templates/deployment.yml",
-          "line": 36,
-          "snippet": "allowPrivilegeEscalation: false"
-        }
-      ],
-      "impact": "Container 'api' of Deployment 'pubcode-api' should set 'securityContext.runAsGroup' > 10000",
-      "recommendation": "Set 'containers[].securityContext.runAsGroup' to an integer > 10000.",
-      "source": "trivy",
-      "cwe": [
-        "CWE-16"
-      ],
-      "owasp": [
-        "A05 Security Misconfiguration"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "INFRA-016",
-      "domain": "INFRA",
-      "severity": "Low",
-      "title": "CPU not limited",
-      "evidence": [
-        {
-          "file": "charts/pubcode/templates/database/templates/sfs.yml",
-          "line": 61,
-          "snippet": "image: \"{{- if and $c.registry $c.repository -}}{{ tpl $c.registry $ }}/{{ tpl $c.repository $ }}/{{ tpl $c.image $ }}{{- else if $c.registry -}}{{ tpl $c.registry $ }}/{{ tpl $c.image $ }}{{- else -}"
-        }
-      ],
-      "impact": "Container 'database' of StatefulSet 'pubcode-database' should set 'resources.limits.cpu'",
-      "recommendation": "Set a limit value under 'containers[].resources.limits.cpu'.",
-      "source": "trivy",
-      "cwe": [
-        "CWE-16"
-      ],
-      "owasp": [
-        "A05 Security Misconfiguration"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "INFRA-017",
-      "domain": "INFRA",
-      "severity": "Low",
-      "title": "CPU not limited",
-      "evidence": [
-        {
-          "file": "charts/pubcode/templates/database/templates/sfs.yml",
-          "line": 35,
-          "snippet": "readOnlyRootFilesystem: true"
-        }
-      ],
-      "impact": "Container 'database-init' of StatefulSet 'pubcode-database' should set 'resources.limits.cpu'",
-      "recommendation": "Set a limit value under 'containers[].resources.limits.cpu'.",
-      "source": "trivy",
-      "cwe": [
-        "CWE-16"
-      ],
-      "owasp": [
-        "A05 Security Misconfiguration"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "INFRA-018",
-      "domain": "INFRA",
-      "severity": "Low",
-      "title": "Runs with UID <= 10000",
-      "evidence": [
-        {
-          "file": "charts/pubcode/templates/database/templates/sfs.yml",
-          "line": 61,
-          "snippet": "image: \"{{- if and $c.registry $c.repository -}}{{ tpl $c.registry $ }}/{{ tpl $c.repository $ }}/{{ tpl $c.image $ }}{{- else if $c.registry -}}{{ tpl $c.registry $ }}/{{ tpl $c.image $ }}{{- else -}"
-        }
-      ],
-      "impact": "Container 'database' of StatefulSet 'pubcode-database' should set 'securityContext.runAsUser' > 10000",
-      "recommendation": "Set 'containers[].securityContext.runAsUser' to an integer > 10000.",
-      "source": "trivy",
-      "cwe": [
-        "CWE-16"
-      ],
-      "owasp": [
-        "A05 Security Misconfiguration"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "INFRA-019",
-      "domain": "INFRA",
-      "severity": "Low",
-      "title": "Runs with UID <= 10000",
-      "evidence": [
-        {
-          "file": "charts/pubcode/templates/database/templates/sfs.yml",
-          "line": 35,
-          "snippet": "readOnlyRootFilesystem: true"
-        }
-      ],
-      "impact": "Container 'database-init' of StatefulSet 'pubcode-database' should set 'securityContext.runAsUser' > 10000",
-      "recommendation": "Set 'containers[].securityContext.runAsUser' to an integer > 10000.",
-      "source": "trivy",
-      "cwe": [
-        "CWE-16"
-      ],
-      "owasp": [
-        "A05 Security Misconfiguration"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "INFRA-020",
-      "domain": "INFRA",
-      "severity": "Low",
-      "title": "Runs with GID <= 10000",
-      "evidence": [
-        {
-          "file": "charts/pubcode/templates/database/templates/sfs.yml",
-          "line": 61,
-          "snippet": "image: \"{{- if and $c.registry $c.repository -}}{{ tpl $c.registry $ }}/{{ tpl $c.repository $ }}/{{ tpl $c.image $ }}{{- else if $c.registry -}}{{ tpl $c.registry $ }}/{{ tpl $c.image $ }}{{- else -}"
-        }
-      ],
-      "impact": "Container 'database' of StatefulSet 'pubcode-database' should set 'securityContext.runAsGroup' > 10000",
-      "recommendation": "Set 'containers[].securityContext.runAsGroup' to an integer > 10000.",
-      "source": "trivy",
-      "cwe": [
-        "CWE-16"
-      ],
-      "owasp": [
-        "A05 Security Misconfiguration"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "INFRA-021",
-      "domain": "INFRA",
-      "severity": "Low",
-      "title": "Runs with GID <= 10000",
-      "evidence": [
-        {
-          "file": "charts/pubcode/templates/database/templates/sfs.yml",
-          "line": 35,
-          "snippet": "readOnlyRootFilesystem: true"
-        }
-      ],
-      "impact": "Container 'database-init' of StatefulSet 'pubcode-database' should set 'securityContext.runAsGroup' > 10000",
-      "recommendation": "Set 'containers[].securityContext.runAsGroup' to an integer > 10000.",
-      "source": "trivy",
-      "cwe": [
-        "CWE-16"
-      ],
-      "owasp": [
-        "A05 Security Misconfiguration"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "INFRA-024",
-      "domain": "INFRA",
-      "severity": "Low",
-      "title": "CPU not limited",
-      "evidence": [
-        {
-          "file": "charts/pubcode/templates/frontend/templates/deployment.yaml",
-          "line": 36,
-          "snippet": "runAsNonRoot: {{ default true $c.securityContext.runAsNonRoot }}"
-        }
-      ],
-      "impact": "Container 'frontend' of Deployment 'pubcode-frontend' should set 'resources.limits.cpu'",
-      "recommendation": "Set a limit value under 'containers[].resources.limits.cpu'.",
-      "source": "trivy",
-      "cwe": [
-        "CWE-16"
-      ],
-      "owasp": [
-        "A05 Security Misconfiguration"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "INFRA-025",
-      "domain": "INFRA",
-      "severity": "Low",
-      "title": "Runs with UID <= 10000",
-      "evidence": [
-        {
-          "file": "charts/pubcode/templates/frontend/templates/deployment.yaml",
-          "line": 36,
-          "snippet": "runAsNonRoot: {{ default true $c.securityContext.runAsNonRoot }}"
-        }
-      ],
-      "impact": "Container 'frontend' of Deployment 'pubcode-frontend' should set 'securityContext.runAsUser' > 10000",
-      "recommendation": "Set 'containers[].securityContext.runAsUser' to an integer > 10000.",
-      "source": "trivy",
-      "cwe": [
-        "CWE-16"
-      ],
-      "owasp": [
-        "A05 Security Misconfiguration"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "INFRA-026",
-      "domain": "INFRA",
-      "severity": "Low",
-      "title": "Runs with GID <= 10000",
-      "evidence": [
-        {
-          "file": "charts/pubcode/templates/frontend/templates/deployment.yaml",
-          "line": 36,
-          "snippet": "runAsNonRoot: {{ default true $c.securityContext.runAsNonRoot }}"
-        }
-      ],
-      "impact": "Container 'frontend' of Deployment 'pubcode-frontend' should set 'securityContext.runAsGroup' > 10000",
-      "recommendation": "Set 'containers[].securityContext.runAsGroup' to an integer > 10000.",
-      "source": "trivy",
-      "cwe": [
-        "CWE-16"
-      ],
-      "owasp": [
-        "A05 Security Misconfiguration"
-      ],
-      "component": "root"
     },
     {
       "id": "INJ-001",
@@ -1949,7 +574,7 @@
   "questions": [],
   "coverage_gaps": [
     "GitHub's own alert list was not read (dependabot: HTTP 403 or unavailable). Public scanner proxy used instead.",
-    "GitHub's own alert list was not read (code-scanning: HTTP 403 or unavailable). Public scanner proxy used instead.",
+    "GitHub's own alert list was not read (code-scanning: HTTP 403 or unavailable). This is a coverage gap for alert contents, not proof that SAST is absent. In-repo SAST evidence: Trivy (workflow .github/workflows/analysis.yml:34); CodeQL (workflow .github/workflows/codeql.yml:70); CodeQL (workflow .github/workflows/codeql.yml:99); CodeQL (GitHub code scanning default setup (dynamic/github-code-scanning/codeql); not stored in the repository).",
     "GitHub's own alert list was not read (secret-scanning: HTTP 403 or unavailable). Public scanner proxy used instead."
   ],
   "chapters": [
@@ -1976,40 +601,14 @@
     {
       "id": "cicd",
       "status": "analyzed",
-      "note": "Reviewed 8 GitHub workflow file(s) under .github/workflows; 30 supply-chain/workflow finding(s) from scanners.",
-      "finding_ids": [
-        "CICD-016",
-        "CICD-017",
-        "CICD-019",
-        "CICD-001",
-        "CICD-002",
-        "CICD-003",
-        "CICD-004",
-        "CICD-005",
-        "CICD-006",
-        "CICD-007",
-        "CICD-008",
-        "CICD-009",
-        "CICD-010",
-        "CICD-011",
-        "CICD-012",
-        "CICD-013",
-        "CICD-014",
-        "CICD-015",
-        "CICD-018",
-        "CICD-020",
-        "CICD-021",
-        "CICD-022",
-        "CICD-023",
-        "CICD-024",
-        "CICD-025",
-        "CICD-026",
-        "CICD-027",
-        "CICD-028",
-        "CICD-029",
-        "CICD-030"
-      ],
-      "evidence": []
+      "note": "Reviewed 9 GitHub workflow file(s) under .github/workflows; 0 supply-chain/workflow finding(s) from scanners.",
+      "finding_ids": [],
+      "evidence": [
+        {
+          "file": ".github/workflows/.deploy.yml",
+          "line": 1
+        }
+      ]
     },
     {
       "id": "zero-trust",
@@ -2018,12 +617,12 @@
       "finding_ids": [
         "AUTHZ-001",
         "AUTHZ-002",
-        "CICD-016",
-        "CICD-017",
-        "CICD-019",
-        "CICD-001",
-        "CICD-002",
-        "CICD-003"
+        "DEPS-001",
+        "DEPS-002",
+        "DEPS-003",
+        "INFRA-001",
+        "INFRA-002",
+        "INFRA-003"
       ],
       "evidence": []
     },
@@ -2052,7 +651,7 @@
     {
       "id": "injection",
       "status": "analyzed",
-      "note": "Semgrep 1.184.0 ran with 43 result(s). scanned 127 path(s). 2 injection-domain finding(s) promoted.",
+      "note": "Semgrep 1.184.0 ran with 46 result(s). scanned 128 path(s). 2 injection-domain finding(s) promoted.",
       "finding_ids": [
         "INJ-002",
         "INJ-001"
@@ -2098,51 +697,33 @@
     {
       "id": "logging-data",
       "status": "analyzed",
-      "note": "Logging/PII semantic and scanner hits: 15. Review checked client error logging and credential leaks.",
-      "finding_ids": [
-        "DATA-001",
-        "DATA-002",
-        "DATA-003",
-        "DATA-004",
-        "DATA-005",
-        "DATA-006",
-        "DATA-007",
-        "DATA-008",
-        "DATA-009",
-        "DATA-010",
-        "DATA-011",
-        "DATA-012",
-        "DATA-013",
-        "DATA-014",
-        "DATA-015"
-      ],
-      "evidence": []
+      "note": "Logging/PII semantic and scanner hits: 0. Review checked client error logging and credential leaks.",
+      "finding_ids": [],
+      "evidence": [
+        {
+          "file": "README.md",
+          "line": 1
+        }
+      ]
     },
     {
       "id": "code-scanning",
       "status": "analyzed",
-      "note": "Semgrep 1.184.0 ran with 43 result(s). scanned 127 path(s). Public proxy for GitHub code-scanning until #96. GitHub's own alert list was not read (403/unavailable).",
+      "note": "Semgrep 1.184.0 ran with 46 result(s). scanned 128 path(s). Public proxy for GitHub code-scanning until #96. GitHub's own alert list was not read (code-scanning: HTTP 403 or unavailable). This is a coverage gap for alert contents, not proof that SAST is absent. In-repo SAST evidence: Trivy (workflow .github/workflows/analysis.yml:34); CodeQL (workflow .github/workflows/codeql.yml:70); CodeQL (workflow .github/workflows/codeql.yml:99); CodeQL (GitHub code scanning default setup (dynamic/github-code-scanning/codeql); not stored in the repository).",
       "finding_ids": [
-        "CICD-016",
-        "CICD-017",
-        "CICD-019",
-        "CICD-001",
-        "CICD-002",
-        "CICD-003",
-        "CICD-004",
-        "CICD-005",
-        "CICD-006",
-        "CICD-007",
-        "CICD-008",
-        "CICD-009",
-        "CICD-010",
-        "CICD-011",
-        "CICD-012",
-        "CICD-013",
-        "CICD-014",
-        "CICD-015",
-        "CICD-018",
-        "CICD-020"
+        "INFRA-001",
+        "INFRA-002",
+        "INFRA-003",
+        "INFRA-004",
+        "INFRA-005",
+        "INFRA-006",
+        "INFRA-007",
+        "INFRA-008",
+        "INFRA-009",
+        "INFRA-010",
+        "INFRA-011",
+        "INJ-002",
+        "INJ-001"
       ],
       "evidence": []
     },
@@ -2161,31 +742,29 @@
     {
       "id": "dependabot",
       "status": "analyzed",
-      "note": "osv-scanner osv-scanner ran with 4 result(s). 4 advisory hit(s). Trivy 0.76.1 ran with 16 result(s). 0 vuln(s), 16 misconfig(s). Public proxy for Dependabot until #96. GitHub's own alert list was not read (403/unavailable).",
+      "note": "osv-scanner osv-scanner ran with 3 result(s). 3 advisory hit(s). Trivy 0.76.1 ran with 0 result(s). 0 vuln(s), 0 misconfig(s). Public proxy for Dependabot until #96. GitHub's own alert list was not read (403/unavailable).",
       "finding_ids": [
         "DEPS-001",
         "DEPS-002",
-        "DEPS-003",
-        "DEPS-004"
+        "DEPS-003"
       ],
       "evidence": []
     },
     {
       "id": "dependencies",
       "status": "analyzed",
-      "note": "osv-scanner osv-scanner ran with 4 result(s). 4 advisory hit(s). Trivy 0.76.1 ran with 16 result(s). 0 vuln(s), 16 misconfig(s). 4 dependency finding(s) promoted after dedupe.",
+      "note": "osv-scanner osv-scanner ran with 3 result(s). 3 advisory hit(s). Trivy 0.76.1 ran with 0 result(s). 0 vuln(s), 0 misconfig(s). 3 open dependency finding(s) after dedupe (0 runtime, 3 development-only; development-only are listed but excluded from the main score).",
       "finding_ids": [
         "DEPS-001",
         "DEPS-002",
-        "DEPS-003",
-        "DEPS-004"
+        "DEPS-003"
       ],
       "evidence": []
     },
     {
       "id": "containers-iac",
       "status": "analyzed",
-      "note": "Trivy 0.76.1 ran with 16 result(s). 0 vuln(s), 16 misconfig(s). 27 IaC/container finding(s).",
+      "note": "Trivy 0.76.1 ran with 0 result(s). 0 vuln(s), 0 misconfig(s). 11 IaC/container finding(s).",
       "finding_ids": [
         "INFRA-001",
         "INFRA-002",
@@ -2197,23 +776,7 @@
         "INFRA-008",
         "INFRA-009",
         "INFRA-010",
-        "INFRA-011",
-        "INFRA-015",
-        "INFRA-022",
-        "INFRA-023",
-        "INFRA-027",
-        "INFRA-012",
-        "INFRA-013",
-        "INFRA-014",
-        "INFRA-016",
-        "INFRA-017",
-        "INFRA-018",
-        "INFRA-019",
-        "INFRA-020",
-        "INFRA-021",
-        "INFRA-024",
-        "INFRA-025",
-        "INFRA-026"
+        "INFRA-011"
       ],
       "evidence": []
     },
@@ -2232,7 +795,7 @@
     {
       "id": "stack",
       "status": "analyzed",
-      "note": "Stack from public manifests: engines=n/a; renovate=yes; 8 workflow file(s).",
+      "note": "Stack from public manifests: engines=n/a; renovate=yes; 9 workflow file(s).",
       "finding_ids": [],
       "evidence": [
         {
@@ -2246,8 +809,8 @@
     "semgrep": {
       "ok": true,
       "version": "1.184.0",
-      "count": 43,
-      "detail": "scanned 127 path(s)"
+      "count": 46,
+      "detail": "scanned 128 path(s)"
     },
     "gitleaks": {
       "ok": true,
@@ -2258,14 +821,14 @@
     "osv-scanner": {
       "ok": true,
       "version": "osv-scanner",
-      "count": 4,
-      "detail": "4 advisory hit(s)"
+      "count": 3,
+      "detail": "3 advisory hit(s)"
     },
     "trivy": {
       "ok": true,
       "version": "0.76.1",
-      "count": 16,
-      "detail": "0 vuln(s), 16 misconfig(s)"
+      "count": 0,
+      "detail": "0 vuln(s), 0 misconfig(s)"
     },
     "dependabot": {
       "ok": false,
@@ -2286,5 +849,34 @@
       "detail": "WARN: secret-scanning-raw unavailable: gh: Resource not accessible by integration (HTTP 403)"
     }
   },
+  "sast_evidence": [
+    {
+      "tool": "Trivy",
+      "kind": "workflow",
+      "snippet": "uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0",
+      "file": ".github/workflows/analysis.yml",
+      "line": 34
+    },
+    {
+      "tool": "CodeQL",
+      "kind": "workflow",
+      "snippet": "uses: github/codeql-action/init@v4",
+      "file": ".github/workflows/codeql.yml",
+      "line": 70
+    },
+    {
+      "tool": "CodeQL",
+      "kind": "workflow",
+      "snippet": "uses: github/codeql-action/analyze@v4",
+      "file": ".github/workflows/codeql.yml",
+      "line": 99
+    },
+    {
+      "tool": "CodeQL",
+      "kind": "default-setup",
+      "snippet": "dynamic/github-code-scanning/codeql",
+      "detail": "GitHub code scanning default setup (dynamic/github-code-scanning/codeql); not stored in the repository"
+    }
+  ],
   "generator": "scripts/compile-findings.py"
 }

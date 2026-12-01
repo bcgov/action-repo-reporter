@@ -1,12 +1,30 @@
 {
-  "score": 100,
+  "score": 26,
   "counts": {
     "Critical": 0,
-    "High": 5,
-    "Medium": 62,
-    "Low": 13
+    "High": 2,
+    "Medium": 12,
+    "Low": 1
   },
-  "accepted": 80,
+  "breakdown": {
+    "Critical": 0,
+    "High": 16,
+    "Medium": 10,
+    "Low": 0
+  },
+  "accepted": 18,
+  "accepted_for_score": 15,
+  "dev_dependency_counts": {
+    "Critical": 0,
+    "High": 0,
+    "Medium": 3,
+    "Low": 0
+  },
+  "dev_dependency_ids": [
+    "DEPS-001",
+    "DEPS-002",
+    "DEPS-003"
+  ],
   "rejected": [],
   "fixed_accepted": [],
   "fixed_rejected": [],
