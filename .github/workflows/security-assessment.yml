@@ -11,6 +11,10 @@ on:
         description: owner/name to assess
         required: true
         type: string
+    secrets:
+      SECURITY_ALERTS_TOKEN:
+        description: Optional token with security-events read access on target repositories
+        required: false
 
 permissions:
   contents: read

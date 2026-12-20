@@ -29,6 +29,10 @@ jobs:
           test -f scripts/render-report.py
           test -f scripts/write-digest.py
           test -f scripts/render-dashboard-summary.py
+          test -f scripts/triage-findings.py
+          test -f scripts/validate-triage.py
+          test -f scripts/render-triage.py
+          test -f prompts/security-triage.md
           # Prompt/lock must not remain as the findings author.
           if [ -f .github/workflows/rapid-security-assessment.prompt.md ] || [ -f .github/workflows/rapid-security-assessment.prompt.lock.yml ]; then
             echo "::error::gh-aw prompt/lock still present; scripted assessor replaces Copilot authorship"
@@ -99,7 +103,7 @@ jobs:
           set -euo pipefail
           changed="$(git diff --name-only "$BASE_SHA"...HEAD)"
           echo "$changed"
-          if echo "$changed" | grep -Eq '^(scripts/|tests/|\.github/workflows/(ci|generate-reports|security-assessment)\.yml$)'; then
+          if grep -Eq '^(scripts/|tests/|prompts/|\.github/workflows/(ci|generate-reports|security-assessment)\.yml$)' <<< "$changed"; then
             echo "report=true" >> "$GITHUB_OUTPUT"
           else
             echo "report=false" >> "$GITHUB_OUTPUT"
@@ -119,12 +123,14 @@ jobs:
       actions: read
       contents: write
       issues: write
+      models: read
       pull-requests: write
     uses: ./.github/workflows/generate-reports.yml
     with:
       repos: nr-fom
       dry_run: true
-    secrets: inherit
+    secrets:
+      SECURITY_ALERTS_TOKEN: ${{ secrets.SECURITY_ALERTS_TOKEN }}
 
   # Required merge gate aggregator job
   results:
