@@ -39,24 +39,26 @@ def safe_text(value: str) -> str:
     return cleaned
 
 
-def safe_code(value: str) -> str:
+def safe_code(value: str, *, in_table: bool = False) -> str:
     """Format an identifier or file path safely for plain inline display."""
     cleaned = _CTRL_RE.sub("", value)
     cleaned = _WS_RE.sub(" ", cleaned).strip()
     cleaned = html.escape(cleaned, quote=False)
     cleaned = cleaned.replace("`", "'")
+    if in_table:
+        cleaned = cleaned.replace("|", r"\|")
     return f"`{cleaned}`"
 
 
-def _format_citations(citations: list[dict]) -> str:
+def _format_citations(citations: list[dict], *, in_table: bool = False) -> str:
     parts: list[str] = []
     for cit in citations:
         fid = cit["finding_id"]
         if "file" in cit and "line" in cit:
             loc = f"{cit['file']}:{cit['line']}"
-            parts.append(f"{safe_code(fid)} ({safe_code(loc)})")
+            parts.append(f"{safe_code(fid, in_table=in_table)} ({safe_code(loc, in_table=in_table)})")
         else:
-            parts.append(safe_code(fid))
+            parts.append(safe_code(fid, in_table=in_table))
     return ", ".join(parts)
 
 
@@ -128,9 +130,9 @@ def render_triage(
         lines.append("|---|---|---|---|---|")
         for item in items:
             lines.append(
-                f"| {item['rank']} | {safe_text(item['title'])} | {safe_code(item['effort'])} | "
-                f"{', '.join(safe_code(fid) for fid in item['finding_ids'])} | "
-                f"{_format_citations(item['citations'])} |"
+                f"| {item['rank']} | {safe_text(item['title'])} | {safe_code(item['effort'], in_table=True)} | "
+                f"{', '.join(safe_code(fid, in_table=True) for fid in item['finding_ids'])} | "
+                f"{_format_citations(item['citations'], in_table=True)} |"
             )
         lines.append("")
         for item in items:

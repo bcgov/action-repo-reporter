@@ -140,10 +140,12 @@ jobs:
     needs: assess
     if: needs.assess.result == 'success'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     permissions:
       contents: read
       models: read
+    outputs:
+      has_artifacts: ${{ steps.run_triage.outputs.has_artifacts }}
     steps:
       - name: Checkout reporter
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -161,6 +163,7 @@ jobs:
           merge-multiple: false
 
       - name: Run bounded draft triage per repository
+        id: run_triage
         env:
           GITHUB_TOKEN: ${{ github.token }}
           TRIAGE_ENABLED: ${{ (inputs.enable_triage || vars.RSA_TRIAGE_ENABLED == 'true') && 'true' || 'false' }}
@@ -169,12 +172,18 @@ jobs:
           TRIAGE_MAX_TOKENS_PER_REPO: ${{ vars.RSA_TRIAGE_MAX_TOKENS_PER_REPO || '16000' }}
           TRIAGE_MAX_TOKENS_PER_RUN: ${{ vars.RSA_TRIAGE_MAX_TOKENS_PER_RUN || '60000' }}
           TRIAGE_MAX_OUTPUT_TOKENS: ${{ vars.RSA_TRIAGE_MAX_OUTPUT_TOKENS || '3000' }}
-          TRIAGE_TIMEOUT_SECONDS: ${{ vars.RSA_TRIAGE_TIMEOUT_SECONDS || '90' }}
-          TRIAGE_MAX_RETRIES: "1"
+          TRIAGE_TIMEOUT_SECONDS: ${{ vars.RSA_TRIAGE_TIMEOUT_SECONDS || '60' }}
         run: |
           set -euo pipefail
+          sanitize_md() {
+            printf '%s' "$1" \
+              | tr '\r\n`|\t' '    ' \
+              | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g' \
+              | cut -c1-120
+          }
           mkdir -p triage-out triage-meta
           run_tokens=0
+          has_artifacts=false
           {
             echo "### Draft Triage Summary (non-blocking)"
             echo ""
@@ -191,37 +200,49 @@ jobs:
             fi
             mkdir -p "triage-out/$name"
             meta_file="triage-meta/$name.json"
-            python3 scripts/triage-findings.py "$f" \
+            if ! python3 scripts/triage-findings.py "$f" \
               --prompt prompts/security-triage.md \
               --json-out "triage-out/$name/triage.json" \
               --md-out "triage-out/$name/triage.md" \
               --meta-out "$meta_file" \
-              --run-tokens-used "$run_tokens" \
-              --report-link "security-assessment.md"
+              --run-tokens-used "$run_tokens"; then
+              echo "::warning::triage ($repo): unexpected runner error; continuing without triage draft"
+              rm -rf "triage-out/$name"
+              s_repo="$(sanitize_md "$repo")"
+              s_model="$(sanitize_md "$TRIAGE_MODEL")"
+              echo "| \`$s_repo\` | \`failed\` | \`$s_model\` | 0 | 0 | 0 | 0 | unexpected runner error |" >> "$GITHUB_STEP_SUMMARY"
+              continue
+            fi
             used="$(jq -r '.total_tokens // 0' "$meta_file" 2>/dev/null || echo 0)"
             run_tokens=$((run_tokens + used))
-            status="$(jq -r '.status // "unknown"' "$meta_file")"
-            model="$(jq -r '.model // ""' "$meta_file")"
+            s_repo="$(sanitize_md "$repo")"
+            s_status="$(sanitize_md "$(jq -r '.status // "unknown"' "$meta_file")")"
+            s_model="$(sanitize_md "$(jq -r '.model // ""' "$meta_file")")"
             ptok="$(jq -r '.prompt_tokens // 0' "$meta_file")"
             ctok="$(jq -r '.completion_tokens // 0' "$meta_file")"
             ttok="$(jq -r '.total_tokens // 0' "$meta_file")"
             att="$(jq -r '.attempts // 0' "$meta_file")"
-            reason="$(jq -r '.reason // ""' "$meta_file" | tr '\n|' ' /' | cut -c1-120)"
-            echo "| \`$repo\` | \`$status\` | \`$model\` | $ptok | $ctok | $ttok | $att | $reason |" >> "$GITHUB_STEP_SUMMARY"
-            if [ ! -s "triage-out/$name/triage.json" ] || [ ! -s "triage-out/$name/triage.md" ]; then
+            s_reason="$(sanitize_md "$(jq -r '.reason // ""' "$meta_file")")"
+            echo "| \`$s_repo\` | \`$s_status\` | \`$s_model\` | $ptok | $ctok | $ttok | $att | $s_reason |" >> "$GITHUB_STEP_SUMMARY"
+            if [ -s "triage-out/$name/triage.json" ] && [ -s "triage-out/$name/triage.md" ]; then
+              cp "$meta_file" "triage-out/$name/triage-meta.json"
+              has_artifacts=true
+            else
               rm -rf "triage-out/$name"
             fi
           done < <(find artifacts -type f -path "*/reports/findings.json" -print0 2>/dev/null | sort -z)
 
+          echo "has_artifacts=$has_artifacts" >> "$GITHUB_OUTPUT"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "Total run tokens used: **$run_tokens** / **$TRIAGE_MAX_TOKENS_PER_RUN**" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload triage drafts artifact
+        if: steps.run_triage.outputs.has_artifacts == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: triage-drafts
           path: triage-out/
-          if-no-files-found: ignore
+          if-no-files-found: error
 
   # Collect per-repo artifacts and open or update a single reports PR.
   # Fails loudly when nothing was organized — writing artifacts without a PR is not success.
@@ -246,12 +267,11 @@ jobs:
           merge-multiple: false
 
       - name: Download Triage Drafts (optional)
-        continue-on-error: true
+        if: needs.triage.result == 'success' && needs.triage.outputs.has_artifacts == 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: triage-drafts
           path: triage-artifacts
-          merge-multiple: false
 
       # Keep unmerged reports from the shared PR branch so a filtered `repos=`
       # run does not wipe sibling targets still awaiting merge on that branch.
@@ -316,12 +336,20 @@ jobs:
               rm -f "$out/cover-letter.md"
             fi
             tdir="triage-artifacts/$name"
-            if [ "${TRIAGE_RESULT:-}" = "success" ] && [ -s "$tdir/triage.json" ] && [ -s "$tdir/triage.md" ]; then
-              if python3 scripts/validate-triage.py "$tdir/triage.json" "$out/findings.json"; then
+            if [ "${TRIAGE_RESULT:-}" = "success" ] && [ -s "$tdir/triage.json" ]; then
+              t_model=""
+              if [ -s "$tdir/triage-meta.json" ]; then
+                t_model="$(jq -r '.model // empty' "$tdir/triage-meta.json" 2>/dev/null || true)"
+              fi
+              render_args=()
+              if [ -n "$t_model" ]; then
+                render_args+=(--model "$t_model")
+              fi
+              if python3 scripts/render-triage.py "$tdir/triage.json" "$out/findings.json" \
+                --out "$out/triage.md" "${render_args[@]}"; then
                 cp -vf "$tdir/triage.json" "$out/triage.json"
-                cp -vf "$tdir/triage.md" "$out/triage.md"
               else
-                echo "::warning::triage ($repo): failed re-validation at publish time; omitting triage draft"
+                echo "::warning::triage ($repo): failed re-validation/render at publish time; omitting triage draft"
                 rm -f "$out/triage.json" "$out/triage.md"
               fi
             else

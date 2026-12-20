@@ -103,7 +103,7 @@ jobs:
           set -euo pipefail
           changed="$(git diff --name-only "$BASE_SHA"...HEAD)"
           echo "$changed"
-          if echo "$changed" | grep -Eq '^(scripts/|tests/|prompts/|\.github/workflows/(ci|generate-reports|security-assessment)\.yml$)'; then
+          if grep -Eq '^(scripts/|tests/|prompts/|\.github/workflows/(ci|generate-reports|security-assessment)\.yml$)' <<< "$changed"; then
             echo "report=true" >> "$GITHUB_OUTPUT"
           else
             echo "report=false" >> "$GITHUB_OUTPUT"

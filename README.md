@@ -103,12 +103,14 @@ reviewable remediation triage artifact (`reports/<repo>/triage.md` and
   `RSA_TRIAGE_MAX_TOKENS_PER_REPO` (`16000`),
   `RSA_TRIAGE_MAX_TOKENS_PER_RUN` (`60000`),
   `RSA_TRIAGE_MAX_OUTPUT_TOKENS` (`3000`), and
-  `RSA_TRIAGE_TIMEOUT_SECONDS` (`90`), with at most 1 retry on transient HTTP
-  429/5xx or transport errors. Repositories with 0 open findings skip the model
-  call. Any skip, budget exhaustion, timeout, API error, or validation failure
-  emits a `::warning::` annotation, omits/removes stale `triage.md` and
-  `triage.json`, records usage/status in the workflow summary, and still
-  publishes the deterministic report byte-identically.
+  `RSA_TRIAGE_TIMEOUT_SECONDS` (`60`), with at most 1 retry on transient HTTP
+  429/5xx or transport errors. Note that GitHub Models free tier enforces an
+  8,000 input token per-request cap (all five current targets fit below that
+  threshold). Repositories with 0 open findings skip the model call. Any skip,
+  budget exhaustion, timeout, API error, or validation failure emits a
+  `::warning::` annotation, omits/removes stale `triage.md` and `triage.json`,
+  records usage/status in the workflow summary, and still publishes the
+  deterministic report byte-identically.
 - **How to review:** Treat `triage.md` strictly as a draft checklist inside the
   reports pull request. Verify suggested remediation steps and any flagged
   possible false positives against `findings.json`, `score.json`, and

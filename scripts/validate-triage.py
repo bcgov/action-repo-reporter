@@ -68,6 +68,9 @@ MAX_ITEMS = 40
 MAX_FP = 40
 MAX_CITATIONS_PER_ITEM = 40
 MAX_FINDING_IDS_PER_ITEM = 40
+NON_FINDING_PREFIXES = frozenset(
+    {"CWE-", "SHA-", "AES-", "CBC-", "GCM-", "ECB-", "HTTP-", "RFC-", "ISO-"}
+)
 
 
 def _is_int(value: object) -> bool:
@@ -154,7 +157,7 @@ def _check_text(
         errors.append(f"{path}: exceeds max length ({len(value)} > {max_len})")
     for m in FINDING_ID_RE.finditer(value):
         token = m.group(1)
-        if token.startswith("CWE-"):
+        if any(token.startswith(prefix) for prefix in NON_FINDING_PREFIXES):
             continue
         if token in fixed_ids and token not in open_ids:
             errors.append(f"{path}: references fixed/non-open finding ID {token}")

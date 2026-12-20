@@ -31,12 +31,18 @@ DEFAULT_MAX_INPUT_CHARS = 60_000
 DEFAULT_MAX_TOKENS_PER_REPO = 16_000
 DEFAULT_MAX_TOKENS_PER_RUN = 60_000
 DEFAULT_MAX_OUTPUT_TOKENS = 3_000
-DEFAULT_TIMEOUT_SECONDS = 90
+DEFAULT_TIMEOUT_SECONDS = 60
 MAX_ALLOWED_RETRIES = 1
 SNIPPET_CHAR_CAP = 200
 RETRYABLE_HTTP_CODES = frozenset({429, 500, 502, 503, 504})
 
-_DELIMITER_RE = re.compile(r"</?\s*findings_data\b", re.I)
+_DELIMITER_RE = re.compile(r"<\s*/?\s*findings_data\b", re.I)
+
+
+class _TriageCallError(RuntimeError):
+    def __init__(self, message: str, attempts: int):
+        super().__init__(message)
+        self.attempts = attempts
 
 
 def _load_sibling(name: str, filename: str):
@@ -55,8 +61,8 @@ def neutralize_delimiter(text: str) -> str:
 
 
 def estimate_tokens(text: str, max_output_tokens: int) -> int:
-    """Conservative char-based token estimate before making an API call."""
-    return (len(text) + 3) // 4 + max_output_tokens
+    """Conservative char-based token estimate for punctuation/path-heavy JSON."""
+    return (len(text) + 2) // 3 + max_output_tokens
 
 
 def build_findings_payload(findings_data: dict) -> dict:
@@ -165,6 +171,7 @@ def call_github_models(
     }
 
     last_err = ""
+    attempt = 0
     for attempt in range(1, retries + 2):
         req = urllib.request.Request(endpoint, data=body, headers=headers, method="POST")
         try:
@@ -190,17 +197,21 @@ def call_github_models(
             if exc.code in RETRYABLE_HTTP_CODES and attempt <= retries:
                 sleeper(2)
                 continue
-            raise RuntimeError(f"{last_err} (attempts={attempt})") from None
+            raise _TriageCallError(f"{last_err} (attempts={attempt})", attempt) from None
         except (urllib.error.URLError, TimeoutError, socket.timeout, OSError) as exc:
             last_err = f"transport error: {exc}"
             if attempt <= retries:
                 sleeper(2)
                 continue
-            raise RuntimeError(f"{last_err} (attempts={attempt})") from None
+            raise _TriageCallError(f"{last_err} (attempts={attempt})", attempt) from None
         except json.JSONDecodeError as exc:
-            raise RuntimeError(f"API response was not valid JSON: {exc} (attempts={attempt})") from None
+            raise _TriageCallError(
+                f"API response was not valid JSON: {exc} (attempts={attempt})", attempt
+            ) from None
+        except ValueError as exc:
+            raise _TriageCallError(f"{exc} (attempts={attempt})", attempt) from None
 
-    raise RuntimeError(last_err or "triage request failed")
+    raise _TriageCallError(last_err or "triage request failed", attempt)
 
 
 def run_triage(
@@ -242,6 +253,9 @@ def run_triage(
         findings_data = json.loads(findings_path.read_text(encoding="utf-8"))
         if not isinstance(findings_data, dict):
             raise ValueError("findings.json root is not an object")
+        raw_findings = findings_data.get("findings")
+        if raw_findings is not None and not isinstance(raw_findings, list):
+            raise ValueError("findings.json 'findings' must be a list")
     except (OSError, json.JSONDecodeError, ValueError) as exc:
         meta["status"] = "failed"
         meta["reason"] = f"cannot read findings.json: {exc}"
@@ -260,25 +274,47 @@ def run_triage(
         _write_meta(meta_out, meta)
         return meta
 
-    validator = _load_sibling("validate_triage", "validate-triage.py")
-    renderer = _load_sibling("render_triage", "render-triage.py")
+    if not endpoint.startswith("https://"):
+        meta["status"] = "failed"
+        meta["reason"] = "TRIAGE_ENDPOINT must use https://"
+        _remove_outputs(json_out, md_out)
+        _write_meta(meta_out, meta)
+        _warn(repo, meta["reason"])
+        return meta
+
+    try:
+        validator = _load_sibling("validate_triage", "validate-triage.py")
+        renderer = _load_sibling("render_triage", "render-triage.py")
+    except Exception as exc:
+        meta["status"] = "failed"
+        meta["reason"] = f"cannot load triage helpers: {exc}"
+        _remove_outputs(json_out, md_out)
+        _write_meta(meta_out, meta)
+        _warn(repo, meta["reason"])
+        return meta
 
     if not (findings_data.get("findings") or []):
-        empty_triage = {
-            "summary": "No open findings in findings.json require triage.",
-            "groups": [],
-            "remediation_items": [],
-            "possible_false_positives": [],
-        }
-        md_text = renderer.render_triage(
-            empty_triage, findings_data, report_link=report_link, model="deterministic-empty"
-        )
-        json_out.parent.mkdir(parents=True, exist_ok=True)
-        md_out.parent.mkdir(parents=True, exist_ok=True)
-        json_out.write_text(json.dumps(empty_triage, indent=2) + "\n", encoding="utf-8")
-        md_out.write_text(md_text, encoding="utf-8")
-        meta["status"] = "ok_empty"
-        meta["reason"] = "no open findings; skipped model call"
+        try:
+            empty_triage = {
+                "summary": "No open findings in findings.json require triage.",
+                "groups": [],
+                "remediation_items": [],
+                "possible_false_positives": [],
+            }
+            md_text = renderer.render_triage(
+                empty_triage, findings_data, report_link=report_link, model="deterministic-empty"
+            )
+            json_out.parent.mkdir(parents=True, exist_ok=True)
+            md_out.parent.mkdir(parents=True, exist_ok=True)
+            json_out.write_text(json.dumps(empty_triage, indent=2) + "\n", encoding="utf-8")
+            md_out.write_text(md_text, encoding="utf-8")
+            meta["status"] = "ok_empty"
+            meta["reason"] = "no open findings; skipped model call"
+        except Exception as exc:
+            meta["status"] = "failed"
+            meta["reason"] = f"cannot render empty triage: {exc}"
+            _remove_outputs(json_out, md_out)
+            _warn(repo, meta["reason"])
         _write_meta(meta_out, meta)
         return meta
 
@@ -300,7 +336,15 @@ def run_triage(
         _warn(repo, meta["reason"])
         return meta
 
-    payload_json = json.dumps(build_findings_payload(findings_data), ensure_ascii=False)
+    try:
+        payload_json = json.dumps(build_findings_payload(findings_data), ensure_ascii=False)
+    except Exception as exc:
+        meta["status"] = "failed"
+        meta["reason"] = f"cannot build triage payload: {exc}"
+        _remove_outputs(json_out, md_out)
+        _write_meta(meta_out, meta)
+        _warn(repo, meta["reason"])
+        return meta
     safe_payload = neutralize_delimiter(payload_json)
     user_prompt = (
         "Triage the compiled security findings below. Return JSON only.\n\n"
@@ -355,9 +399,18 @@ def run_triage(
         meta["attempts"] = attempts
         meta["prompt_tokens"] = int(usage.get("prompt_tokens") or 0)
         meta["completion_tokens"] = int(usage.get("completion_tokens") or 0)
-        meta["total_tokens"] = int(
+        reported_total = int(
             usage.get("total_tokens") or (meta["prompt_tokens"] + meta["completion_tokens"])
         )
+        meta["total_tokens"] = reported_total if reported_total > 0 else est_tokens
+    except _TriageCallError as exc:
+        meta["attempts"] = exc.attempts
+        meta["status"] = "failed"
+        meta["reason"] = str(exc)
+        _remove_outputs(json_out, md_out)
+        _write_meta(meta_out, meta)
+        _warn(repo, meta["reason"])
+        return meta
     except Exception as exc:
         meta["status"] = "failed"
         meta["reason"] = str(exc)
@@ -385,13 +438,21 @@ def run_triage(
         _warn(repo, f"validation failed: {meta['reason']}")
         return meta
 
-    md_text = renderer.render_triage(
-        triage_data, findings_data, report_link=report_link, model=model
-    )
-    json_out.parent.mkdir(parents=True, exist_ok=True)
-    md_out.parent.mkdir(parents=True, exist_ok=True)
-    json_out.write_text(json.dumps(triage_data, indent=2) + "\n", encoding="utf-8")
-    md_out.write_text(md_text, encoding="utf-8")
+    try:
+        md_text = renderer.render_triage(
+            triage_data, findings_data, report_link=report_link, model=model
+        )
+        json_out.parent.mkdir(parents=True, exist_ok=True)
+        md_out.parent.mkdir(parents=True, exist_ok=True)
+        json_out.write_text(json.dumps(triage_data, indent=2) + "\n", encoding="utf-8")
+        md_out.write_text(md_text, encoding="utf-8")
+    except Exception as exc:
+        meta["status"] = "failed"
+        meta["reason"] = f"cannot render triage output: {exc}"
+        _remove_outputs(json_out, md_out)
+        _write_meta(meta_out, meta)
+        _warn(repo, meta["reason"])
+        return meta
 
     meta["status"] = "ok"
     meta["reason"] = "validated and rendered"
