@@ -71,30 +71,39 @@ def deterministic_digest(data: dict, report_link: str) -> str:
     fixed = data.get("fixed") or []
     gaps = data.get("coverage_gaps") or []
     chapters = data.get("chapters") or []
+    scored = [f for f in findings if isinstance(f, dict) and f.get("dependency_scope") != "development"]
+    dev_only = [f for f in findings if isinstance(f, dict) and f.get("dependency_scope") == "development"]
     counts = {"Critical": 0, "High": 0, "Medium": 0, "Low": 0}
-    for f in findings:
+    for f in scored:
         if f.get("severity") in counts:
             counts[f["severity"]] += 1
+    dev_counts = {"Critical": 0, "High": 0, "Medium": 0, "Low": 0}
+    for f in dev_only:
+        if f.get("severity") in dev_counts:
+            dev_counts[f["severity"]] += 1
     analyzed = sum(1 for c in chapters if c.get("status") == "analyzed")
     not_assessed = sum(1 for c in chapters if c.get("status") == "not_assessed")
-    top = findings[:5]
+    top = scored[:5]
     lines = [
         f"# Cover letter: {repo}",
         "",
         f"This digest summarizes the scripted security assessment for `{repo}`. "
         f"The source of truth is the compiled report at [{report_link}]({report_link}).",
         "",
-        f"Open findings: {len(findings)} "
+        f"Open findings: {len(scored)} "
         f"(Critical {counts['Critical']}, High {counts['High']}, "
         f"Medium {counts['Medium']}, Low {counts['Low']}); "
+        f"dev-only excluded from score: {len(dev_only)}; "
         f"confirmed-fixed / not-a-finding: {len(fixed)}. "
         f"Chapters analyzed: {analyzed}; not_assessed: {not_assessed}.",
         "",
     ]
     if top:
-        lines.append("Highest-priority items (by severity order in findings.json):")
+        lines.append("Highest-priority scored items (by severity order in findings.json):")
         for f in top:
-            lines.append(f"- {f['id']} ({f.get('severity')}): {f.get('title')}")
+            occ = f.get("occurrence_count")
+            occ_txt = f" ({occ} occurrences)" if isinstance(occ, int) and occ > 1 else ""
+            lines.append(f"- {f['id']} ({f.get('severity')}){occ_txt}: {f.get('title')}")
         lines.append("")
     if fixed:
         lines.append(
@@ -106,11 +115,12 @@ def deterministic_digest(data: dict, report_link: str) -> str:
             if note and entry.get("disposition") == "not_a_finding":
                 lines.append(f"- {entry.get('id')}: {note}")
         lines.append("")
-    dev_only = [f for f in findings if isinstance(f, dict) and f.get("dependency_scope") == "development"]
     if dev_only:
         lines.append(
-            f"{len(dev_only)} development-only dependency finding(s) are listed in the report "
-            "and excluded from the main score: " + ", ".join(f.get("id") for f in dev_only if f.get("id")) + "."
+            f"Development-only dependency findings (excluded from main score): {len(dev_only)} "
+            f"(Critical {dev_counts['Critical']}, High {dev_counts['High']}, "
+            f"Medium {dev_counts['Medium']}, Low {dev_counts['Low']}) — "
+            + ", ".join(f.get("id") for f in dev_only if f.get("id")) + "."
         )
         lines.append("")
     sast = [i for i in (data.get("sast_evidence") or []) if isinstance(i, dict) and i.get("tool")]

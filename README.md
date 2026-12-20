@@ -40,12 +40,12 @@ A run that only writes files on the runner (or calls `noop` without that PR) is 
 **User-facing entrypoint:** Actions → **Multi-Repo Security Assessments**
 (`generate-reports.yml`).
 
-- **Schedule:** 1st of each month 14:00 UTC — all five targets.
+- **Schedule:** 1st of each month 14:00 UTC — all six targets.
 - **workflow_dispatch:** same full set by default.
   - Optional input `repos`: comma-separated `owner/name` or bare names
-    (e.g. `nr-fom,pubcode` or `bcgov/nr-fom`). Empty = all five:
+    (e.g. `nr-fom,pubcode` or `bcgov/nr-fom`). Empty = all six:
     `bcgov/nr-fom`, `bcgov/nr-hydrometric-rating-curve`, `bcgov/nr-results-exam`,
-    `bcgov/nr-seedtransfer-map`, `bcgov/pubcode`.
+    `bcgov/nr-seedtransfer-map`, `bcgov/pubcode`, `bcgov/quickstart-openshift`.
   - Optional input `enable_triage`: `true` to run the bounded, non-blocking draft
     triage step using GitHub Models (default `false`).
   - Optional input `triage_model`: model override (default `openai/gpt-4.1-mini`).
@@ -63,6 +63,7 @@ After the first successful publish PR merges, browse:
 * `reports/nr-results-exam/`
 * `reports/nr-seedtransfer-map/`
 * `reports/pubcode/`
+* `reports/quickstart-openshift/`
 
 ## Technical architecture
 
@@ -105,8 +106,8 @@ reviewable remediation triage artifact (`reports/<repo>/triage.md` and
   `RSA_TRIAGE_MAX_OUTPUT_TOKENS` (`3000`), and
   `RSA_TRIAGE_TIMEOUT_SECONDS` (`60`), with at most 1 retry on transient HTTP
   429/5xx or transport errors. Note that GitHub Models free tier enforces an
-  8,000 input token per-request cap (all five current targets fit below that
-  threshold). Repositories with 0 open findings skip the model call. Any skip,
+  8,000 input token per-request cap (all five prior targets fit below that
+  threshold; verify `quickstart-openshift` on its first triage run). Repositories with 0 open findings skip the model call. Any skip,
   budget exhaustion, timeout, API error, or validation failure emits a
   `::warning::` annotation, omits/removes stale `triage.md` and `triage.json`,
   records usage/status in the workflow summary, and still publishes the

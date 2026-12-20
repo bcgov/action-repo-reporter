@@ -1,6 +1,6 @@
 name: Multi-Repo Security Assessments
 
-# Single report pipeline. Selects the target set (all five by default, or an
+# Single report pipeline. Selects the target set (all six by default, or an
 # optional repos filter), calls the reusable security assessment
 # once per target, then commit-reports collects artifacts into
 # reports/<repo>/ and opens/updates one reports PR.
@@ -80,7 +80,7 @@ jobs:
           REPOS_INPUT: ${{ inputs.repos }}
         run: |
           set -euo pipefail
-          ALL='["bcgov/nr-fom","bcgov/nr-hydrometric-rating-curve","bcgov/nr-results-exam","bcgov/nr-seedtransfer-map","bcgov/pubcode"]'
+          ALL='["bcgov/nr-fom","bcgov/nr-hydrometric-rating-curve","bcgov/nr-results-exam","bcgov/nr-seedtransfer-map","bcgov/pubcode","bcgov/quickstart-openshift"]'
           if [ -z "${REPOS_INPUT//[[:space:]]/}" ]; then
             echo "targets=$ALL" >> "$GITHUB_OUTPUT"
             echo "count=$(echo "$ALL" | jq 'length')" >> "$GITHUB_OUTPUT"

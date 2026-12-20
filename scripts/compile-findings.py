@@ -1050,6 +1050,58 @@ def _osv_already_fixed_reason(record: dict, package: str | None, installed: str 
 
 
 
+_SEVERITY_CONTEXT_RULES: tuple[tuple[re.Pattern[str], str, str], ...] = (
+    (re.compile(r"missing-integrity", re.I), "Low",
+     "Generic SRI audit rule; capped at Low pending confirmation that external assets are untrusted."),
+    (re.compile(r"path-join-resolve-traversal", re.I), "Low",
+     "Generic path.join/path.resolve audit rule; capped at Low pending taint confirmation."),
+    (re.compile(r"direct-use-of-jinja2", re.I), "Low",
+     "Generic jinja2 usage audit rule; capped at Low pending autoescape/input review."),
+    (re.compile(r"insecure-object-assign", re.I), "Low",
+     "Generic Object.assign audit rule; capped at Low pending untrusted-source confirmation."),
+    (re.compile(r"renovate-missing-minimum-release-age", re.I), "Low",
+     "Supply-chain hardening config suggestion rather than a runtime vulnerability."),
+    (re.compile(r"django-no-csrf-token", re.I), "Low",
+     "Generic template CSRF rule; capped at Low pending confirmation of Django form/middleware context."),
+    (re.compile(r"express-check-csurf-middleware-usage", re.I), "Low",
+     "Generic Express CSRF heuristic; capped at Low pending confirmation of API/stateless auth model."),
+    (re.compile(r"insecure-http|http-server|no-https", re.I), "Low",
+     "Generic HTTP server rule; capped at Low where TLS is typically terminated at ingress/proxy."),
+)
+
+
+def contextualize_semgrep_severity(check_id: str, path: str, raw_severity: str,
+                                   has_django: bool = True) -> tuple[str, str | None]:
+    """Downgrade generic/audit/low-signal Semgrep rules instead of taking severity verbatim."""
+    norm_path = path.replace("\\", "/").lower()
+    fname = pathlib.PurePosixPath(norm_path).name
+
+    # Local docker-compose manifests are dev/local orchestration, not production cluster specs.
+    if re.match(r"^(?:docker-)?compose(?:\.[^.]+)?\.ya?ml$", fname):
+        if raw_severity in ("High", "Medium"):
+            return "Low", "Local docker-compose manifest; verify production Kubernetes/OpenShift manifests separately."
+
+    # Django template CSRF rule firing when the repo has no Django app (e.g. static HTML docs).
+    if re.search(r"django-no-csrf-token", check_id, re.I) and not has_django:
+        if raw_severity in ("Critical", "High", "Medium"):
+            return "Low", "Django CSRF rule fired in a repository without detected Django application files."
+
+    for pattern, max_sev, reason in _SEVERITY_CONTEXT_RULES:
+        if pattern.search(check_id):
+            if SEVERITY_RANK.get(raw_severity, 3) < SEVERITY_RANK.get(max_sev, 3):
+                return max_sev, reason
+            return raw_severity, reason
+
+    # Semgrep's own `.audit.` ruleset marks heuristic/context-dependent rules.
+    if ".audit." in check_id.lower():
+        if raw_severity == "High":
+            return "Medium", "Semgrep audit-tier rule (context-dependent); capped from High pending manual verification."
+        if raw_severity == "Medium":
+            return "Low", "Semgrep audit-tier rule (context-dependent); capped from Medium pending manual verification."
+
+    return raw_severity, None
+
+
 class Compiler:
     def __init__(self, repo: str, root: pathlib.Path, evidence: pathlib.Path):
         self.repo = repo
@@ -1075,6 +1127,21 @@ class Compiler:
         self.sast_evidence, self.sast_default_setup_query_ok = detect_sast_evidence(
             root, evidence, self.notes,
         )
+        self._has_django = self._detect_django()
+
+    def _detect_django(self) -> bool:
+        try:
+            for p in self.root.rglob("manage.py"):
+                if not any(part in ("node_modules", ".git", "venv", ".venv") for part in p.parts):
+                    return True
+            for p in self.root.rglob("settings.py"):
+                if not any(part in ("node_modules", ".git", "venv", ".venv") for part in p.parts):
+                    text = safe_text(self.root, str(p.relative_to(self.root))) or ""
+                    if "INSTALLED_APPS" in text or "MIDDLEWARE" in text:
+                        return True
+        except OSError:
+            pass
+        return False
 
     def _commit(self) -> str:
         try:
@@ -1098,7 +1165,9 @@ class Compiler:
                      impact: str, recommendation: str, source: str, cwes: list[int] | None = None,
                      dedupe_key: str | None = None, finding_id: str | None = None,
                      package: str | None = None, dependency_scope: str | None = None,
-                     advisory_ids: list[str] | None = None) -> str | None:
+                     advisory_ids: list[str] | None = None, rule_id: str | None = None,
+                     raw_severity: str | None = None, severity_context: str | None = None,
+                     authz_verification: str | None = None) -> str | None:
         if not evidence:
             return None
         key = dedupe_key or f"{source}|{title}|{evidence[0].get('file')}|{evidence[0].get('line')}"
@@ -1116,6 +1185,14 @@ class Compiler:
             "recommendation": recommendation.strip() or "Review and remediate per scanner guidance.",
             "source": source,
         }
+        if rule_id:
+            entry["rule_id"] = rule_id
+        if raw_severity and raw_severity != entry["severity"]:
+            entry["raw_severity"] = raw_severity
+        if severity_context:
+            entry["severity_context"] = severity_context
+        if authz_verification:
+            entry["authz_verification"] = authz_verification
         if package:
             entry["package"] = package
         if domain == "dependencies" or DOMAIN_PREFIX.get(domain) == "DEPS":
@@ -1414,7 +1491,10 @@ class Compiler:
                 continue
             if is_tooling_subprocess_finding(path, check_id, title):
                 continue
-            severity = normalize_severity(extra.get("severity") or meta.get("impact"))
+            raw_severity = normalize_severity(extra.get("severity") or meta.get("impact"))
+            severity, severity_context = contextualize_semgrep_severity(
+                check_id, path, raw_severity, has_django=self._has_django,
+            )
             domain = self._semgrep_domain(check_id, meta, path)
             if domain in ("secrets", "cryptography") or re.search(
                     r"secret|password|passwd|credential|token|api.?key|private.?key|hardcoded", check_id, re.I):
@@ -1439,27 +1519,30 @@ class Compiler:
                 domain=domain, severity=severity, title=message.split("\n")[0][:160] or check_id,
                 evidence=[ev], impact=impact, recommendation=recommendation, source="semgrep",
                 cwes=cwes, dedupe_key=f"semgrep|{check_id}|{path}|{line}",
+                rule_id=check_id, raw_severity=raw_severity, severity_context=severity_context,
             )
 
     def _semgrep_domain(self, check_id: str, meta: dict, path: str) -> str:
         cid = check_id.lower()
         tech = " ".join(str(x) for x in (meta.get("technology") or [])).lower()
         blob = f"{cid} {tech} {path.lower()}"
-        if any(x in blob for x in ("github-actions", "workflow", "github_actions", "pull_request_target", "actions.")):
+        if any(x in blob for x in ("github-actions", "github_actions", "pull_request_target", "actions.", "renovate", "package_managers")):
             return "cicd"
-        if any(x in blob for x in ("docker", "kubernetes", "k8s", "helm", "openshift", "dockerfile", "allowprivilege")):
+        if re.search(r"\bworkflow\b", blob):
+            return "cicd"
+        if any(x in blob for x in ("docker", "kubernetes", "k8s", "helm", "openshift", "dockerfile", "allowprivilege", "compose")):
             return "containers-iac"
-        if any(x in blob for x in ("cors", "helmet", "debug", "cookie", "security-header")):
+        if any(x in blob for x in ("cors", "helmet", "debug", "cookie", "security-header", "missing-integrity", "csrf", "csurf", "http-server", "insecure-http")):
             return "configuration"
-        if any(x in blob for x in ("jwt", "auth", "oidc", "saml")):
+        if re.search(r"\b(?:jwt|auth|oidc|saml)\b", blob):
             return "authn"
-        if any(x in blob for x in ("crypto", "cipher", "encrypt", "rsa", "aes", "hash")):
+        if re.search(r"\b(?:crypto|cipher|encrypt|rsa|aes|hash|hmac)\b", blob):
             return "cryptography"
         if any(x in blob for x in ("secret", "password", "api-key", "apikey", "hardcoded")):
             return "secrets"
-        if any(x in blob for x in ("log", "pii", "gdpr", "console.log")):
+        if re.search(r"\b(?:log|pii|gdpr)\b", blob) or "console.log" in blob:
             return "logging-data"
-        if any(x in blob for x in ("sql", "xss", "eval", "exec", "command", "ldap", "xpath", "ssti", "object.assign", "inject")):
+        if any(x in blob for x in ("sql", "xss", "eval", "exec", "command", "ldap", "xpath", "ssti", "object.assign", "inject", "traversal", "path-join")):
             return "injection"
         return "injection"
 
@@ -1663,14 +1746,17 @@ class Compiler:
                 if is_ignorable_plaintext_http(path, m_snip, m_title):
                     continue
                 domain = "cicd" if path.startswith(".github/") else "containers-iac"
+                raw_m_sev = normalize_severity(m.get("Severity"))
+                m_sev, m_ctx = contextualize_semgrep_severity(mid, path, raw_m_sev, has_django=self._has_django)
                 self._add_finding(
-                    domain=domain, severity=normalize_severity(m.get("Severity")),
+                    domain=domain, severity=m_sev,
                     title=m_title,
                     evidence=[ev],
                     impact=str(m.get("Message") or m.get("Description") or mid)[:300],
                     recommendation=str(m.get("Resolution") or "Apply the Trivy misconfiguration remediation.")[:400],
                     source="trivy", cwes=extract_cwes(m.get("CweIDs")) or [16],
                     dedupe_key=f"trivy-mis|{mid}|{path}|{line}",
+                    rule_id=mid, raw_severity=raw_m_sev, severity_context=m_ctx,
                 )
         self._mark_source("trivy", True, version=str(version), count=vuln_n + mis_n,
                           detail=f"{vuln_n} vuln(s), {mis_n} misconfig(s)")
@@ -1931,9 +2017,15 @@ class Compiler:
                     if not any(k in f"{rule_id} {title} {text}".lower() for k in ("sql", "xss", "inject", "eval", "exec", "command", "ssti", "xxe", "ssrf")):
                         domain = "configuration"
             sev_raw = rule.get("security_severity_level") or rule.get("severity") or most.get("level")
+            norm_sev = normalize_severity(sev_raw)
+            ctx_sev, ctx_note = (
+                contextualize_semgrep_severity(rule_id, domain_path, norm_sev, has_django=self._has_django)
+                if not is_trivy_vuln and domain_path
+                else (norm_sev, None)
+            )
             self._add_finding(
                 domain=domain,
-                severity=normalize_severity(sev_raw),
+                severity=ctx_sev,
                 title=title,
                 evidence=[ev], impact=help_text[:400],
                 recommendation=str(rule.get("help") or "Follow code-scanning remediation guidance.")[:400],
@@ -1941,6 +2033,9 @@ class Compiler:
                 dedupe_key=f"{source}|{rule_id}|{dedupe_loc}",
                 package=pkg if is_trivy_vuln else None,
                 advisory_ids=[rule_id] if is_trivy_vuln else None,
+                rule_id=None if is_trivy_vuln else rule_id,
+                raw_severity=norm_sev,
+                severity_context=ctx_note,
             )
 
 
@@ -2072,6 +2167,8 @@ class Compiler:
                 recommendation=rf.get("recommendation", "Review and apply recommended security controls."),
                 source=rf.get("source", "semantic-analyzer"),
                 cwes=rf.get("cwes", []),
+                rule_id=rf.get("rule_id"),
+                authz_verification=rf.get("authz_verification"),
             )
 
     def public_inventory(self):
@@ -2450,6 +2547,130 @@ class Compiler:
             ch["finding_ids"] = [i for i in ch.get("finding_ids") or [] if i in known]
         return chapters
 
+    def dedupe_by_root_cause(self) -> None:
+        """Collapse duplicate findings sharing a root cause: (package, advisory) or (source, rule_id).
+
+        Preserves every valid file:line occurrence in `evidence`, sets `occurrence_count`,
+        and merges dependency scopes so positive `runtime` always wins over `development`.
+        Secrets and file-check seeds remain per-location because each occurrence is distinct.
+        """
+        n = len(self.findings)
+        if n <= 1:
+            for f in self.findings:
+                f["occurrence_count"] = len(f.get("evidence") or []) or 1
+            return
+
+        parent = list(range(n))
+
+        def find(i: int) -> int:
+            while parent[i] != i:
+                parent[i] = parent[parent[i]]
+                i = parent[i]
+            return i
+
+        def union(a: int, b: int) -> None:
+            ra, rb = find(a), find(b)
+            if ra != rb:
+                parent[rb] = ra
+
+        dep_index: dict[tuple[str, str], int] = {}
+        rule_index: dict[tuple[str, str], int] = {}
+
+        for i, f in enumerate(self.findings):
+            domain = f.get("domain")
+            source = str(f.get("source") or "").lower()
+            if domain == "SECRETS" or source in ("gitleaks", "secret-scanning", "file-check"):
+                continue
+            if domain == "DEPS" and f.get("package"):
+                pkg = str(f["package"]).strip().lower()
+                advs = advisory_ids_from(*(f.get("advisory_ids") or []))
+                if advs:
+                    for adv in advs:
+                        key = (pkg, adv.upper())
+                        if key in dep_index:
+                            union(dep_index[key], i)
+                        else:
+                            dep_index[key] = i
+                    continue
+            rule_id = str(f.get("rule_id") or "").strip().lower()
+            if rule_id:
+                key = (source, rule_id)
+                if key in rule_index:
+                    union(rule_index[key], i)
+                else:
+                    rule_index[key] = i
+
+        groups: dict[int, list[dict]] = defaultdict(list)
+        for i, f in enumerate(self.findings):
+            groups[find(i)].append(f)
+
+        merged_findings: list[dict] = []
+        for members in groups.values():
+            # Pick highest-severity member as primary (earliest index breaks ties).
+            primary = min(members, key=lambda m: SEVERITY_RANK.get(m.get("severity", "Low"), 9))
+            primary_id = primary.get("id") or ""
+            ev_seen: set[tuple[str | None, int | None]] = set()
+            merged_ev: list[dict] = []
+            merged_advs: list[str] = []
+            merged_cwes: list[str] = []
+            merged_owasp: list[str] = []
+            scope = primary.get("dependency_scope")
+            scope_src = self._scope_source.get(primary_id)
+            authz_ver = primary.get("authz_verification")
+
+            for m in members:
+                for ev in m.get("evidence") or []:
+                    if not isinstance(ev, dict):
+                        continue
+                    ekey = (ev.get("file"), ev.get("line"))
+                    if ekey not in ev_seen:
+                        ev_seen.add(ekey)
+                        merged_ev.append(ev)
+                for adv in m.get("advisory_ids") or []:
+                    if adv not in merged_advs:
+                        merged_advs.append(adv)
+                for cwe in m.get("cwe") or []:
+                    if cwe not in merged_cwes:
+                        merged_cwes.append(cwe)
+                for ow in m.get("owasp") or []:
+                    if ow not in merged_owasp:
+                        merged_owasp.append(ow)
+                if m is not primary and m.get("domain") == "DEPS":
+                    mid = m.get("id") or ""
+                    scope, scope_src = merge_dependency_scope(
+                        scope, scope_src, m.get("dependency_scope"), self._scope_source.get(mid),
+                    )
+                if m.get("authz_verification") and m["authz_verification"] != "unverified":
+                    authz_ver = m["authz_verification"]
+
+            primary["evidence"] = merged_ev
+            primary["occurrence_count"] = len(merged_ev) or len(members)
+            if merged_advs:
+                primary["advisory_ids"] = merged_advs
+            if merged_cwes:
+                primary["cwe"] = merged_cwes
+            if merged_owasp:
+                primary["owasp"] = merged_owasp
+            if primary.get("domain") == "DEPS" and scope:
+                primary["dependency_scope"] = scope
+                if primary_id and scope_src:
+                    self._scope_source[primary_id] = scope_src
+            if authz_ver:
+                primary["authz_verification"] = authz_ver
+            # Keep raw_severity if any member was downgraded from a higher severity.
+            raw_sevs = [m.get("raw_severity") for m in members if m.get("raw_severity")]
+            if raw_sevs:
+                highest_raw = min(raw_sevs, key=lambda s: SEVERITY_RANK.get(s, 9))
+                if highest_raw != primary.get("severity"):
+                    primary["raw_severity"] = highest_raw
+            if not primary.get("severity_context"):
+                ctx = next((m.get("severity_context") for m in members if m.get("severity_context")), None)
+                if ctx:
+                    primary["severity_context"] = ctx
+            merged_findings.append(primary)
+
+        self.findings = merged_findings
+
     def run(self) -> dict:
         self.ingest_semgrep()
         self.ingest_gitleaks()
@@ -2458,6 +2679,7 @@ class Compiler:
         self.ingest_github_alerts()
         self.seed_auth_crypto()
         self.ingest_semantic_domains()
+        self.dedupe_by_root_cause()
         inventory = self.public_inventory()
         # Classify components and attribute findings
         components = classify_components(self.root, self.repo)

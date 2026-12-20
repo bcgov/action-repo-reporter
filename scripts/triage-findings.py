@@ -101,6 +101,9 @@ def build_findings_payload(findings_data: dict) -> dict:
             "cwe": f.get("cwe") or [],
             "advisory_ids": f.get("advisory_ids") or [],
             "dependency_scope": f.get("dependency_scope"),
+            "rule_id": f.get("rule_id"),
+            "occurrence_count": f.get("occurrence_count"),
+            "authz_verification": f.get("authz_verification"),
             "evidence": evidence,
         }
         open_items.append(item)

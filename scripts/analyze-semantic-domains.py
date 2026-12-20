@@ -60,9 +60,24 @@ def _is_route_public(route_str: str) -> bool:
     return bool(segments & public_segments)
 
 
+def _nestjs_has_global_guard(repo_dir: pathlib.Path) -> bool:
+    """Detect APP_GUARD or app.useGlobalGuards registration in NestJS modules/entrypoints."""
+    for p in repo_dir.rglob("*.ts"):
+        if _is_ignored(p):
+            continue
+        if p.name != "main.ts" and not p.name.endswith(".module.ts"):
+            continue
+        text = "\n".join(_safe_read_lines(p, repo_dir))
+        if re.search(r"\bAPP_GUARD\b|\buseGlobalGuards\s*\(", text):
+            return True
+    return False
+
+
 def analyze_authz_nestjs(repo_dir: pathlib.Path) -> list[dict[str, Any]]:
     """Detect unprotected mutating endpoints in NestJS controllers."""
     findings = []
+    if _nestjs_has_global_guard(repo_dir):
+        return findings
     ts_files = [p for p in repo_dir.rglob("*.controller.ts") if not _is_ignored(p)]
     all_ts = [p for p in repo_dir.rglob("*.ts") if not _is_ignored(p) and p not in ts_files]
     for p in all_ts:
@@ -135,15 +150,17 @@ def analyze_authz_nestjs(repo_dir: pathlib.Path) -> list[dict[str, Any]]:
                     if not method_guarded and not _is_route_public(route_path):
                         snippet = f"{verb_line}\n{line.strip()}"
                         findings.append({
-                            "severity": "High",
+                            "severity": "Medium",
+                            "rule_id": "authz.nestjs.unprotected-mutating-endpoint",
+                            "authz_verification": "unverified",
                             "title": f"Unprotected mutating endpoint in NestJS controller ({verb.lstrip('@')})",
                             "evidence": [{
                                 "file": rel_path,
                                 "line": idx,
                                 "snippet": snippet[:200],
                             }],
-                            "impact": "Unauthenticated or unprivileged callers can execute state-changing actions without token verification or role checks, resulting in broken access control.",
-                            "recommendation": "Decorate the controller or method with `@UseGuards(JwtAuthGuard)` and appropriate role authorization decorators.",
+                            "impact": "No controller/method guard or APP_GUARD was detected by static inspection; verify whether authentication/authorization is enforced by middleware, gateway, or reverse proxy before treating as High.",
+                            "recommendation": "Decorate the controller or method with `@UseGuards(JwtAuthGuard)` and appropriate role authorization decorators (or confirm upstream auth middleware).",
                             "domain": "AUTHZ",
                             "source": "semantic-analyzer",
                             "cwes": [284, 862],
@@ -166,6 +183,66 @@ def analyze_authz_nestjs(repo_dir: pathlib.Path) -> list[dict[str, Any]]:
     return findings
 
 
+def _express_parent_guarded_files(
+    repo_dir: pathlib.Path,
+    middleware_auth_re: re.Pattern[str],
+) -> set[pathlib.Path]:
+    """Return route files mounted under an auth middleware in a parent Express app/server file."""
+    guarded: set[pathlib.Path] = set()
+    mount_candidates = [
+        p for p in repo_dir.rglob("*")
+        if p.suffix in (".js", ".ts", ".mjs", ".cjs")
+        and not _is_ignored(p)
+        and any(k in p.name.lower() for k in ("app", "server", "index", "route", "router"))
+    ]
+    require_re = re.compile(
+        r"(?:const|let|var)\s+(\w+)\s*=\s*require\s*\(\s*['\"](\.[^'\"]+)['\"]\s*\)"
+        r"|import\s+(\w+)\s+from\s+['\"](\.[^'\"]+)['\"]"
+    )
+    use_re = re.compile(r"\b(?:app|router)\.use\s*\(([^)]*)\)", re.I)
+
+    def _resolve_import(importer: pathlib.Path, spec: str) -> pathlib.Path | None:
+        base = (importer.parent / spec).resolve()
+        root = repo_dir.resolve()
+        if not base.is_relative_to(root):
+            return None
+        for cand in (
+            base,
+            base.with_suffix(".js"),
+            base.with_suffix(".ts"),
+            base / "index.js",
+            base / "index.ts",
+        ):
+            if cand.is_file() and cand.resolve().is_relative_to(root):
+                return cand.resolve()
+        return None
+
+    for p in mount_candidates:
+        lines = _safe_read_lines(p, repo_dir)
+        text = "\n".join(lines)
+        imports: dict[str, pathlib.Path] = {}
+        for m in require_re.finditer(text):
+            ident = m.group(1) or m.group(3)
+            spec = m.group(2) or m.group(4)
+            target = _resolve_import(p, spec)
+            if ident and target:
+                imports[ident] = target
+        if not imports:
+            continue
+        global_auth = False
+        for m in use_re.finditer(text):
+            raw_args = m.group(1)
+            parts = [a.strip() for a in raw_args.split(",") if a.strip()]
+            has_auth = any(middleware_auth_re.search(a) for a in parts)
+            referenced = [imports[a] for a in parts if a in imports]
+            if not referenced and has_auth and not any(a.startswith(("'", '"')) for a in parts[:1]):
+                global_auth = True
+            elif referenced and (has_auth or global_auth):
+                for target in referenced:
+                    guarded.add(target)
+    return guarded
+
+
 def analyze_authz_express(repo_dir: pathlib.Path) -> list[dict[str, Any]]:
     """Detect unprotected mutating routes in Express route handlers."""
     findings = []
@@ -186,15 +263,18 @@ def analyze_authz_express(repo_dir: pathlib.Path) -> list[dict[str, Any]]:
         re.I,
     )
     middleware_auth_re = re.compile(
-        r"\b(?:auth|authenticate|jwt|verify(?:Token)?|guard|requireAuth|checkRole|isLoggedIn|passport\.authenticate)\b",
+        r"\b(?:auth|authenticate|jwt|verify(?:Token)?|guard|requireAuth|checkRole|isLoggedIn|isAuthenticated|checkJwt|validateToken|oidc|keycloak\.protect|passport\.authenticate)\b",
         re.I,
     )
     router_use_re = re.compile(
         r"\b(router|app)\.use\s*\((.*)\)",
         re.I,
     )
+    parent_guarded = _express_parent_guarded_files(repo_dir, middleware_auth_re)
 
     for path in sorted(route_files):
+        if path.resolve() in parent_guarded:
+            continue
         lines = _safe_read_lines(path, repo_dir)
         rel_path = str(path.relative_to(repo_dir))
 
@@ -247,15 +327,17 @@ def analyze_authz_express(repo_dir: pathlib.Path) -> list[dict[str, Any]]:
 
             if not has_auth_middleware:
                 findings.append({
-                    "severity": "High",
+                    "severity": "Medium",
+                    "rule_id": "authz.express.unauthenticated-mutating-route",
+                    "authz_verification": "unverified",
                     "title": f"Unauthenticated mutating route in Express ({verb} {route_str})",
                     "evidence": [{
                         "file": rel_path,
                         "line": idx,
                         "snippet": line.strip()[:200],
                     }],
-                    "impact": "Route handler processes mutating requests without prior authentication middleware, permitting unauthorized data modification.",
-                    "recommendation": "Insert authentication and authorization middleware (e.g. `passport.authenticate` or `verifyToken`) before the route handler.",
+                    "impact": "No inline or parent-router auth middleware was detected by static inspection; verify whether authentication is enforced by an API gateway, custom middleware, or reverse proxy before treating as High.",
+                    "recommendation": "Insert authentication and authorization middleware (e.g. `passport.authenticate` or `verifyToken`) before the route handler, or confirm upstream enforcement.",
                     "domain": "AUTHZ",
                     "source": "semantic-analyzer",
                     "cwes": [284, 862],
@@ -265,9 +347,70 @@ def analyze_authz_express(repo_dir: pathlib.Path) -> list[dict[str, Any]]:
     return findings
 
 
+def _django_global_protections(repo_dir: pathlib.Path) -> tuple[bool, bool, set[str]]:
+    """Inspect Django settings.py and urls.py for repo-level auth protections.
+
+    Returns (has_global_login_middleware, has_drf_default_auth_perm, url_wrapped_views).
+    Note: Django's built-in AuthenticationMiddleware attaches request.user only; it
+    does not reject unauthenticated requests, so it is intentionally excluded.
+    """
+    has_login_mw = False
+    has_drf_default_perm = False
+    url_wrapped: set[str] = set()
+    login_mw_re = re.compile(
+        r"LoginRequiredMiddleware|GlobalLoginRequired|RequireLoginMiddleware|"
+        r"AuthRequiredMiddleware|KeycloakMiddleware|OIDCAuthentication",
+        re.I,
+    )
+    for p in repo_dir.rglob("*.py"):
+        if _is_ignored(p):
+            continue
+        name = p.name.lower()
+        if "settings" in name:
+            text = "\n".join(_safe_read_lines(p, repo_dir))
+            if not text:
+                continue
+            try:
+                tree = ast.parse(text, filename=str(p))
+            except SyntaxError:
+                continue
+            for node in tree.body:
+                if not isinstance(node, ast.Assign):
+                    continue
+                targets = [t.id for t in node.targets if isinstance(t, ast.Name)]
+                if "MIDDLEWARE" in targets and isinstance(node.value, (ast.List, ast.Tuple)):
+                    for elt in node.value.elts:
+                        if isinstance(elt, ast.Constant) and isinstance(elt.value, str):
+                            if login_mw_re.search(elt.value):
+                                has_login_mw = True
+                if "REST_FRAMEWORK" in targets and isinstance(node.value, ast.Dict):
+                    for k, v in zip(node.value.keys, node.value.values):
+                        if isinstance(k, ast.Constant) and k.value == "DEFAULT_PERMISSION_CLASSES":
+                            if isinstance(v, (ast.List, ast.Tuple)):
+                                perms = [
+                                    elt.value for elt in v.elts
+                                    if isinstance(elt, ast.Constant) and isinstance(elt.value, str)
+                                ]
+                                if (
+                                    perms
+                                    and not any("AllowAny" in pr for pr in perms)
+                                    and any(
+                                        any(ok in pr for ok in ("IsAuthenticated", "IsAdminUser", "DjangoModelPermissions"))
+                                        for pr in perms
+                                    )
+                                ):
+                                    has_drf_default_perm = True
+        elif name == "urls.py":
+            text = "\n".join(_safe_read_lines(p, repo_dir))
+            for m in re.finditer(r"login_required\s*\(\s*(?:\w+\.)*(\w+)", text):
+                url_wrapped.add(m.group(1))
+    return has_login_mw, has_drf_default_perm, url_wrapped
+
+
 def analyze_authz_django(repo_dir: pathlib.Path) -> list[dict[str, Any]]:
     """Detect unprotected mutating views in Django applications using AST parsing."""
     findings = []
+    has_login_mw, has_drf_default_perm, url_wrapped = _django_global_protections(repo_dir)
     py_files = [
         p for p in repo_dir.rglob("*.py")
         if not _is_ignored(p)
@@ -331,19 +474,21 @@ def analyze_authz_django(repo_dir: pathlib.Path) -> list[dict[str, Any]]:
                             mutating = True
                             break
 
-                if mutating and not is_protected:
+                if mutating and not is_protected and not has_login_mw and node.name not in url_wrapped:
                     line_no = node.lineno
                     snippet = lines[line_no - 1].strip() if line_no <= len(lines) else f"def {node.name}(request):"
                     findings.append({
-                        "severity": "High",
+                        "severity": "Medium",
+                        "rule_id": "authz.django.unprotected-mutating-view",
+                        "authz_verification": "unverified",
                         "title": f"Unprotected mutating Django view function: {node.name}",
                         "evidence": [{
                             "file": rel_path,
                             "line": line_no,
                             "snippet": snippet[:200],
                         }],
-                        "impact": "View executes database mutations without enforcing user authentication or permission checks, exposing endpoints to unauthenticated callers.",
-                        "recommendation": "Decorate the view with `@login_required` or apply DRF permission classes requiring authentication.",
+                        "impact": "No per-view decorator or recognized global login middleware was detected by static inspection; verify whether authentication is enforced via custom middleware, URL wrappers, or upstream proxy before treating as High.",
+                        "recommendation": "Decorate the view with `@login_required` or apply DRF permission classes requiring authentication, or confirm upstream auth middleware.",
                         "domain": "AUTHZ",
                         "source": "semantic-analyzer",
                         "cwes": [284, 862],
@@ -388,25 +533,43 @@ def analyze_authz_django(repo_dir: pathlib.Path) -> list[dict[str, Any]]:
                                         if isinstance(elt, ast.Name)
                                     ]
 
-                is_protected = has_auth_mixin or (
-                    has_perm_attr
-                    and len(perm_classes) > 0
-                    and "AllowAny" not in perm_classes
-                    and any(c in ("IsAuthenticated", "IsAdminUser") for c in perm_classes)
+                explicit_opt_out = has_perm_attr and (not perm_classes or "AllowAny" in perm_classes)
+                is_drf_base = any(b in ("APIView", "ViewSet", "ModelViewSet") for b in base_names)
+                protected_globally = has_login_mw or (is_drf_base and has_drf_default_perm and not has_perm_attr)
+                is_protected = (
+                    node.name in url_wrapped
+                    or has_auth_mixin
+                    or protected_globally
+                    or (
+                        has_perm_attr
+                        and len(perm_classes) > 0
+                        and "AllowAny" not in perm_classes
+                        and any(c in ("IsAuthenticated", "IsAdminUser") for c in perm_classes)
+                    )
                 )
 
                 if not is_protected:
                     line_no = node.lineno
                     snippet = lines[line_no - 1].strip() if line_no <= len(lines) else f"class {node.name}:"
+                    if explicit_opt_out:
+                        sev = "High"
+                        ver = "explicit_allow_any" if "AllowAny" in perm_classes else "explicit_empty_permissions"
+                        impact = "State-changing class-based view explicitly clears or opens `permission_classes`, allowing unauthenticated API invocation."
+                    else:
+                        sev = "Medium"
+                        ver = "unverified"
+                        impact = "No authentication mixin, permission class, or recognized global protection was detected by static inspection; verify middleware or upstream auth before treating as High."
                     findings.append({
-                        "severity": "High",
+                        "severity": sev,
+                        "rule_id": "authz.django.unprotected-mutating-cbv",
+                        "authz_verification": ver,
                         "title": f"Django class-based view lacking authentication or permission classes: {node.name}",
                         "evidence": [{
                             "file": rel_path,
                             "line": line_no,
                             "snippet": snippet[:200],
                         }],
-                        "impact": "State-changing class-based view does not enforce authentication mixins or permission classes, allowing unauthenticated API invocation.",
+                        "impact": impact,
                         "recommendation": "Add `LoginRequiredMixin` or declare `permission_classes = [IsAuthenticated]` on the view.",
                         "domain": "AUTHZ",
                         "source": "semantic-analyzer",
@@ -521,6 +684,7 @@ def analyze_sensitive_logging(repo_dir: pathlib.Path) -> list[dict[str, Any]]:
                 if is_match:
                     findings.append({
                         "severity": "Medium",
+                        "rule_id": "data.raw-http-error-logging",
                         "title": "Raw HTTP client error object passed directly to logger",
                         "evidence": [{
                             "file": rel_path,
@@ -595,6 +759,7 @@ def analyze_sensitive_logging(repo_dir: pathlib.Path) -> list[dict[str, Any]]:
             if is_leak:
                 findings.append({
                     "severity": "High",
+                    "rule_id": "data.credential-logging",
                     "title": f"Potential credential or authorization token disclosure in logger call ({matched_kw})",
                     "evidence": [{
                         "file": rel_path,
@@ -653,6 +818,7 @@ def analyze_token_crypto_hygiene(repo_dir: pathlib.Path) -> list[dict[str, Any]]
             if m_time and not any(safe in line for safe in ("timingSafeEqual", "compare_digest", "typeof")):
                 findings.append({
                     "severity": "Medium",
+                    "rule_id": "crypto.non-constant-time-compare",
                     "title": "Non-constant-time comparison for authentication token or cryptographic hash",
                     "evidence": [{
                         "file": rel_path,
@@ -671,6 +837,7 @@ def analyze_token_crypto_hygiene(repo_dir: pathlib.Path) -> list[dict[str, Any]]
             if any(p.search(line) for p in fallback_secret_patterns):
                 findings.append({
                     "severity": "High",
+                    "rule_id": "auth.hardcoded-fallback-secret",
                     "title": "Hardcoded fallback secret for cryptographic token signing",
                     "evidence": [{
                         "file": rel_path,

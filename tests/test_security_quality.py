@@ -772,7 +772,8 @@ class SemanticAnalyzersTests(unittest.TestCase):
             )
             findings = sem.analyze_authz_nestjs(t)
             self.assertEqual(1, len(findings))
-            self.assertEqual("High", findings[0]["severity"])
+            self.assertEqual("Medium", findings[0]["severity"])
+            self.assertEqual("unverified", findings[0]["authz_verification"])
             self.assertIn("createItem", findings[0]["evidence"][0]["snippet"])
             self.assertEqual("AUTHZ", findings[0]["domain"])
 
@@ -2845,6 +2846,345 @@ class WithdrawnFixedAdvisoryTests(unittest.TestCase):
             self.assertEqual([], c.findings)
             self.assertEqual(2, len(c.fixed))
             self.assertEqual({"api/package-lock.json", "web/package-lock.json"}, {e["file"] for e in c.fixed})
+
+
+class DedupeAndContextualizeTests(unittest.TestCase):
+    def load(self):
+        def _mod(name, path):
+            spec = importlib.util.spec_from_file_location(name, ROOT / path)
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            return mod
+        return (
+            _mod("cf_d", "scripts/compile-findings.py"),
+            _mod("sem_d", "scripts/analyze-semantic-domains.py"),
+            _mod("score_d", "scripts/score.py"),
+            _mod("rr_d", "scripts/render-report.py"),
+            _mod("dig_d", "scripts/write-digest.py"),
+        )
+
+    def test_semgrep_rule_dedupes_with_occurrence_count_and_preserves_evidence(self):
+        cf, _, _, rr, dig = self.load()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp) / "repo"
+            ev = pathlib.Path(tmp) / "ev"
+            ev.mkdir(parents=True)
+            for svc in ("admin", "api", "db", "public"):
+                d = root / svc
+                d.mkdir(parents=True)
+                (d / "openshift.deploy.yml").write_text("containers:\n  - name: app\n")
+            (ev / "semgrep.json").write_text(json.dumps({
+                "version": "1.0",
+                "paths": {"scanned": [f"{s}/openshift.deploy.yml" for s in ("admin", "api", "db", "public")]},
+                "results": [
+                    {
+                        "check_id": "yaml.kubernetes.security.allow-privilege-escalation.allow-privilege-escalation",
+                        "path": f"{svc}/openshift.deploy.yml",
+                        "start": {"line": 2},
+                        "extra": {"severity": "WARNING", "message": "Pod allows privilege escalation", "lines": "  - name: app"},
+                    }
+                    for svc in ("admin", "api", "db", "public")
+                ],
+            }))
+            data = cf.Compiler("bcgov/demo", root, ev).run()
+            infra = [f for f in data["findings"] if f["domain"] == "INFRA"]
+            self.assertEqual(1, len(infra))
+            self.assertEqual(4, infra[0]["occurrence_count"])
+            self.assertEqual(4, len(infra[0]["evidence"]))
+            self.assertEqual(
+                "yaml.kubernetes.security.allow-privilege-escalation.allow-privilege-escalation",
+                infra[0]["rule_id"],
+            )
+            md = rr.render(data)
+            self.assertIn("**Occurrences:** 4", md)
+            digest = dig.deterministic_digest(data, "security-assessment.md")
+            self.assertIn("(4 occurrences)", digest)
+
+    def test_docker_compose_services_dedupe_and_cap_to_low(self):
+        cf, _, _, _, _ = self.load()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp) / "repo"
+            ev = pathlib.Path(tmp) / "ev"
+            root.mkdir(); ev.mkdir()
+            (root / "docker-compose.yml").write_text(
+                "services:\n  db:\n    image: x\n  api:\n    image: y\n  web:\n    image: z\n"
+            )
+            (ev / "semgrep.json").write_text(json.dumps({
+                "version": "1.0",
+                "paths": {"scanned": ["docker-compose.yml"]},
+                "results": [
+                    {
+                        "check_id": "yaml.docker-compose.security.no-new-privileges.no-new-privileges",
+                        "path": "docker-compose.yml",
+                        "start": {"line": ln},
+                        "extra": {"severity": "WARNING", "message": f"Service '{svc}' allows setuid", "lines": "image: x"},
+                    }
+                    for svc, ln in (("db", 2), ("api", 4), ("web", 6))
+                ],
+            }))
+            data = cf.Compiler("bcgov/demo", root, ev).run()
+            self.assertEqual(1, len(data["findings"]))
+            f = data["findings"][0]
+            self.assertEqual(3, f["occurrence_count"])
+            self.assertEqual("Low", f["severity"])
+            self.assertEqual("Medium", f["raw_severity"])
+            self.assertIn("docker-compose", f["severity_context"].lower())
+
+    def test_dependency_dedupes_across_lockfiles_and_runtime_wins(self):
+        cf, _, _, _, _ = self.load()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp) / "repo"
+            ev = pathlib.Path(tmp) / "ev"
+            (root / "backend").mkdir(parents=True)
+            (root / "frontend").mkdir(parents=True)
+            ev.mkdir()
+            (root / "backend/package-lock.json").write_text(json.dumps({
+                "packages": {"node_modules/cross-spawn": {"version": "7.0.6", "dev": True}}
+            }))
+            (root / "frontend/package-lock.json").write_text(json.dumps({
+                "packages": {"node_modules/cross-spawn": {"version": "7.0.6"}}
+            }))
+            (ev / "osv-scanner.json").write_text(json.dumps({
+                "results": [
+                    {
+                        "source": {"path": "backend/package-lock.json"},
+                        "packages": [{
+                            "package": {"name": "cross-spawn", "version": "7.0.6"},
+                            "vulnerabilities": [{
+                                "id": "GHSA-ghv9-86vm-4v8m",
+                                "aliases": ["CVE-2026-137199"],
+                                "summary": "Command injection",
+                                "database_specific": {"severity": "CRITICAL"},
+                            }],
+                        }],
+                    },
+                    {
+                        "source": {"path": "frontend/package-lock.json"},
+                        "packages": [{
+                            "package": {"name": "cross-spawn", "version": "7.0.6"},
+                            "vulnerabilities": [{
+                                "id": "CVE-2026-137199",
+                                "aliases": [],
+                                "summary": "Command injection",
+                                "database_specific": {"severity": "CRITICAL"},
+                            }],
+                        }],
+                    },
+                ]
+            }))
+            data = cf.Compiler("bcgov/demo", root, ev).run()
+            deps = [f for f in data["findings"] if f["domain"] == "DEPS"]
+            self.assertEqual(1, len(deps))
+            self.assertEqual(2, deps[0]["occurrence_count"])
+            self.assertEqual(
+                {"backend/package-lock.json", "frontend/package-lock.json"},
+                {e["file"] for e in deps[0]["evidence"]},
+            )
+            # Runtime install in frontend must win over dev-only install in backend.
+            self.assertEqual("runtime", deps[0]["dependency_scope"])
+
+    def test_semgrep_domain_word_boundaries_and_context_caps(self):
+        cf, _, _, _, _ = self.load()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp) / "repo"
+            ev = pathlib.Path(tmp) / "ev"
+            (root / "scripts").mkdir(parents=True)
+            (root / "docs").mkdir(parents=True)
+            (root / ".github/workflows").mkdir(parents=True)
+            ev.mkdir()
+            (root / "scripts/export.js").write_text("path.join(a, b)\n")
+            (root / "docs/index.html").write_text("<script src='x'></script>\n<form></form>\n")
+            (root / "renovate.json").write_text("{}\n")
+            (root / ".github/workflows/ci.yml").write_text("run: echo ${{ github.event.issue.title }}\n")
+            (ev / "semgrep.json").write_text(json.dumps({
+                "version": "1.0",
+                "paths": {"scanned": ["scripts/export.js", "docs/index.html", "renovate.json", ".github/workflows/ci.yml"]},
+                "results": [
+                    {
+                        "check_id": "javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal",
+                        "path": "scripts/export.js", "start": {"line": 1},
+                        "extra": {"severity": "WARNING", "message": "path.join traversal", "lines": "path.join(a, b)"},
+                    },
+                    {
+                        "check_id": "html.security.audit.missing-integrity.missing-integrity",
+                        "path": "docs/index.html", "start": {"line": 1},
+                        "extra": {"severity": "WARNING", "message": "missing SRI", "lines": "<script src='x'></script>"},
+                    },
+                    {
+                        "check_id": "python.django.security.django-no-csrf-token.django-no-csrf-token",
+                        "path": "docs/index.html", "start": {"line": 2},
+                        "extra": {"severity": "WARNING", "message": "missing csrf_token", "lines": "<form></form>"},
+                    },
+                    {
+                        "check_id": "package_managers.renovate.renovate-missing-minimum-release-age",
+                        "path": "renovate.json", "start": {"line": 1},
+                        "extra": {"severity": "WARNING", "message": "missing minimumReleaseAge", "lines": "{}"},
+                    },
+                    {
+                        "check_id": "yaml.github-actions.security.run-shell-injection.run-shell-injection",
+                        "path": ".github/workflows/ci.yml", "start": {"line": 1},
+                        "extra": {"severity": "ERROR", "message": "shell injection", "lines": "run: echo ..."},
+                    },
+                ],
+            }))
+            data = cf.Compiler("bcgov/demo", root, ev).run()
+            by_rule = {f["rule_id"]: f for f in data["findings"]}
+            pt = by_rule["javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal"]
+            self.assertEqual("INJ", pt["domain"])
+            self.assertEqual("Low", pt["severity"])
+            self.assertEqual("Medium", pt["raw_severity"])
+            self.assertEqual("CONFIG", by_rule["html.security.audit.missing-integrity.missing-integrity"]["domain"])
+            self.assertEqual("Low", by_rule["html.security.audit.missing-integrity.missing-integrity"]["severity"])
+            csrf = by_rule["python.django.security.django-no-csrf-token.django-no-csrf-token"]
+            self.assertEqual("CONFIG", csrf["domain"])
+            self.assertEqual("Low", csrf["severity"])
+            ren = by_rule["package_managers.renovate.renovate-missing-minimum-release-age"]
+            self.assertEqual("CICD", ren["domain"])
+            self.assertEqual("Low", ren["severity"])
+            # Non-audit High shell injection stays High.
+            self.assertEqual("High", by_rule["yaml.github-actions.security.run-shell-injection.run-shell-injection"]["severity"])
+
+    def test_secrets_are_not_collapsed_across_distinct_files(self):
+        cf, _, _, _, _ = self.load()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp) / "repo"
+            ev = pathlib.Path(tmp) / "ev"
+            root.mkdir(); ev.mkdir()
+            (root / "a.env").write_text("TOKEN=abc\n")
+            (root / "b.env").write_text("TOKEN=def\n")
+            (ev / "gitleaks.json").write_text(json.dumps([
+                {"RuleID": "generic-api-key", "File": "a.env", "StartLine": 1},
+                {"RuleID": "generic-api-key", "File": "b.env", "StartLine": 1},
+            ]))
+            data = cf.Compiler("bcgov/demo", root, ev).run()
+            self.assertEqual(2, len(data["findings"]))
+
+    def test_authz_middleware_verification_and_unverified_downgrade(self):
+        _, sem, _, _, _ = self.load()
+        with tempfile.TemporaryDirectory() as tmp:
+            # 1. Express parent-router auth mount suppresses route warning.
+            t1 = pathlib.Path(tmp) / "exp"
+            (t1 / "src/routes").mkdir(parents=True)
+            (t1 / "src/app.js").write_text(
+                "const express = require('express');\n"
+                "const app = express();\n"
+                "const itemsRouter = require('./routes/items');\n"
+                "app.use('/api', requireAuth, itemsRouter);\n"
+            )
+            (t1 / "src/routes/items.js").write_text(
+                "const router = require('express').Router();\n"
+                "router.post('/bulk', handler);\n"
+            )
+            self.assertEqual([], sem.analyze_authz_express(t1))
+
+            # 2. Django DRF DEFAULT_PERMISSION_CLASSES suppresses implicit CBV, keeps explicit AllowAny as High.
+            t2 = pathlib.Path(tmp) / "dj"
+            (t2 / "proj").mkdir(parents=True)
+            (t2 / "proj/settings.py").write_text(
+                "MIDDLEWARE = ['django.contrib.auth.middleware.AuthenticationMiddleware']\n"
+                "REST_FRAMEWORK = {'DEFAULT_PERMISSION_CLASSES': ['rest_framework.permissions.IsAuthenticated']}\n"
+            )
+            (t2 / "proj/views.py").write_text(
+                "from rest_framework.views import APIView\n"
+                "def fbv(request):\n"
+                "    if request.method == 'POST':\n"
+                "        pass\n"
+                "class ImplicitDRF(APIView):\n"
+                "    def post(self, request): pass\n"
+                "class OpenDRF(APIView):\n"
+                "    permission_classes = [AllowAny]\n"
+                "    def post(self, request): pass\n"
+            )
+            dj = sem.analyze_authz_django(t2)
+            by_title = {f["title"]: f for f in dj}
+            self.assertFalse(any("ImplicitDRF" in k for k in by_title))
+            fbv = next(v for k, v in by_title.items() if "fbv" in k)
+            # Bare Django AuthenticationMiddleware does NOT enforce auth -> still Medium/unverified.
+            self.assertEqual("Medium", fbv["severity"])
+            self.assertEqual("unverified", fbv["authz_verification"])
+            open_cbv = next(v for k, v in by_title.items() if "OpenDRF" in k)
+            self.assertEqual("High", open_cbv["severity"])
+            self.assertEqual("explicit_allow_any", open_cbv["authz_verification"])
+
+            # 3. Django LoginRequiredMiddleware suppresses FBV warnings.
+            (t2 / "proj/settings.py").write_text(
+                "MIDDLEWARE = ['myapp.middleware.LoginRequiredMiddleware']\n"
+            )
+            dj2 = sem.analyze_authz_django(t2)
+            self.assertFalse(any("fbv" in f["title"] for f in dj2))
+
+            # 4. NestJS APP_GUARD suppresses unguarded controller warnings.
+            t3 = pathlib.Path(tmp) / "nest"
+            (t3 / "src").mkdir(parents=True)
+            (t3 / "src/app.module.ts").write_text("export const p = { provide: APP_GUARD, useClass: AuthGuard };\n")
+            (t3 / "src/items.controller.ts").write_text(
+                "@Controller('items')\nexport class ItemsController {\n  @Post()\n  create() {}\n}\n"
+            )
+            self.assertEqual([], sem.analyze_authz_nestjs(t3))
+
+    def test_cover_letter_and_report_counts_match_scored_counts(self):
+        _, _, score, rr, dig = self.load()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp) / "repo"
+            root.mkdir()
+            (root / "backend").mkdir()
+            (root / "backend/package-lock.json").write_text("{}\n")
+            data = {
+                "repository": "bcgov/nr-results-exam",
+                "commit": "abc123",
+                "findings": [
+                    {
+                        "id": "DEPS-001", "domain": "DEPS", "severity": "Critical",
+                        "title": "cross-spawn dev crit", "dependency_scope": "development",
+                        "evidence": [{"file": "backend/package-lock.json", "line": 1}],
+                        "impact": "Only in dev tooling.", "recommendation": "Upgrade cross-spawn.",
+                        "source": "osv-scanner",
+                    },
+                    {
+                        "id": "DEPS-002", "domain": "DEPS", "severity": "High",
+                        "title": "cross-spawn dev high", "dependency_scope": "development",
+                        "evidence": [{"file": "backend/package-lock.json", "line": 1}],
+                        "impact": "Only in dev tooling.", "recommendation": "Upgrade cross-spawn.",
+                        "source": "osv-scanner",
+                    },
+                    {
+                        "id": "INJ-001", "domain": "INJ", "severity": "Medium",
+                        "title": "runtime medium issue", "occurrence_count": 3,
+                        "evidence": [{"file": "backend/package-lock.json", "line": 1}],
+                        "impact": "Runtime issue impact.", "recommendation": "Fix runtime issue.",
+                        "source": "semgrep",
+                    },
+                ],
+                "fixed": [],
+                "chapters": [{"id": c, "status": "analyzed"} for c in gate.CHAPTERS],
+                "coverage_gaps": [],
+            }
+            fp = pathlib.Path(tmp) / "findings.json"
+            fp.write_text(json.dumps(data))
+            sp = pathlib.Path(tmp) / "score.json"
+            old_argv = sys.argv
+            try:
+                sys.argv = ["score.py", str(fp), "--repo-dir", str(root), "--out", str(sp)]
+                try:
+                    score.main()
+                except SystemExit:
+                    pass
+            finally:
+                sys.argv = old_argv
+            scored = json.loads(sp.read_text())
+            self.assertEqual({"Critical": 0, "High": 0, "Medium": 1, "Low": 0}, scored["counts"])
+            cover = dig.deterministic_digest(data, "security-assessment.md")
+            self.assertIn("Open findings: 1 (Critical 0, High 0, Medium 1, Low 0);", cover)
+            self.assertIn("dev-only excluded from score: 2;", cover)
+            self.assertIn("Development-only dependency findings (excluded from main score): 2 (Critical 1, High 1, Medium 0, Low 0)", cover)
+            self.assertIn("(3 occurrences)", cover)
+            md = rr.render(data)
+            self.assertIn("1 scored open finding(s) (Critical 0, High 0, Medium 1, Low 0);", md)
+            self.assertIn("| Severity (dev-only, excluded from score) | Count |", md)
+
+    def test_generate_reports_includes_quickstart_openshift(self):
+        wf = (ROOT / ".github/workflows/generate-reports.yml").read_text()
+        self.assertIn('"bcgov/quickstart-openshift"', wf)
 
 
 if __name__ == "__main__":
