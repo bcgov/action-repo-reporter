@@ -315,6 +315,7 @@ class TriageRunnerTests(unittest.TestCase):
                 tmp, empty, enabled=True, token="tok", opener=fail_opener
             )
             self.assertEqual("ok_empty", meta["status"])
+            self.assertEqual("deterministic-empty", meta["model"])
             self.assertEqual([], called)
             self.assertTrue((root / "triage.md").exists())
 

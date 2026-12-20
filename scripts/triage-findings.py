@@ -309,6 +309,7 @@ def run_triage(
             json_out.write_text(json.dumps(empty_triage, indent=2) + "\n", encoding="utf-8")
             md_out.write_text(md_text, encoding="utf-8")
             meta["status"] = "ok_empty"
+            meta["model"] = "deterministic-empty"
             meta["reason"] = "no open findings; skipped model call"
         except Exception as exc:
             meta["status"] = "failed"

@@ -178,8 +178,8 @@ jobs:
           sanitize_md() {
             printf '%s' "$1" \
               | tr '\r\n`|\t' '    ' \
-              | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g' \
-              | cut -c1-120
+              | cut -c1-120 \
+              | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g'
           }
           mkdir -p triage-out triage-meta
           run_tokens=0
@@ -343,7 +343,7 @@ jobs:
               fi
               render_args=()
               if [ -n "$t_model" ]; then
-                render_args+=(--model "$t_model")
+                render_args+=("--model=$t_model")
               fi
               if python3 scripts/render-triage.py "$tdir/triage.json" "$out/findings.json" \
                 --out "$out/triage.md" "${render_args[@]}"; then
