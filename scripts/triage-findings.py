@@ -19,8 +19,10 @@ import json
 import os
 import pathlib
 import re
+import signal
 import socket
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -40,9 +42,14 @@ _DELIMITER_RE = re.compile(r"<\s*/?\s*findings_data\b", re.I)
 
 
 class _TriageCallError(RuntimeError):
-    def __init__(self, message: str, attempts: int):
+    def __init__(self, message: str, attempts: int, charged_tokens: int = 0):
         super().__init__(message)
         self.attempts = attempts
+        self.charged_tokens = charged_tokens
+
+
+def _deadline_alarm_handler(_signum, _frame):
+    raise TimeoutError("repository triage deadline exceeded")
 
 
 def _load_sibling(name: str, filename: str):
@@ -145,12 +152,19 @@ def call_github_models(
     max_output_tokens: int,
     timeout_seconds: int,
     max_retries: int,
+    attempt_est_tokens: int = 0,
+    max_tokens_per_repo: int | None = None,
+    run_remaining: int | None = None,
     opener=urllib.request.urlopen,
     sleeper=time.sleep,
-) -> tuple[str, dict, int]:
-    """Call GitHub Models chat completions with at most one transient retry.
+    clock=time.monotonic,
+) -> tuple[str, dict, int, int]:
+    """Call GitHub Models chat completions within one hard wall-clock deadline.
 
-    Returns (assistant_content, usage_dict, attempts).
+    Reserves attempt_est_tokens before each attempt (including retries) so
+    failed or timed-out calls still reduce the token budget.
+
+    Returns (assistant_content, usage_dict, attempts, charged_tokens).
     """
     retries = max(0, min(max_retries, MAX_ALLOWED_RETRIES))
     payload = {
@@ -170,48 +184,133 @@ def call_github_models(
         "Accept": "application/vnd.github+json",
     }
 
+    deadline = clock() + timeout_seconds
+    use_alarm = (
+        hasattr(signal, "setitimer")
+        and hasattr(signal, "SIGALRM")
+        and threading.current_thread() is threading.main_thread()
+    )
+    prev_handler = None
+    if use_alarm:
+        prev_handler = signal.getsignal(signal.SIGALRM)
+        signal.signal(signal.SIGALRM, _deadline_alarm_handler)
+
+    def _can_retry(prior_reserved: int) -> str | None:
+        if max_tokens_per_repo is not None and prior_reserved + attempt_est_tokens > max_tokens_per_repo:
+            return (
+                f"retry skipped: reserved tokens ({prior_reserved}) + retry estimate "
+                f"({attempt_est_tokens}) exceed per-repo cap ({max_tokens_per_repo})"
+            )
+        if run_remaining is not None and prior_reserved + attempt_est_tokens > run_remaining:
+            return (
+                f"retry skipped: reserved tokens ({prior_reserved}) + retry estimate "
+                f"({attempt_est_tokens}) exceed remaining per-run budget ({max(0, run_remaining)})"
+            )
+        return None
+
     last_err = ""
     attempt = 0
-    for attempt in range(1, retries + 2):
-        req = urllib.request.Request(endpoint, data=body, headers=headers, method="POST")
-        try:
-            with opener(req, timeout=timeout_seconds) as resp:
-                raw = resp.read().decode("utf-8", errors="replace")
-            parsed = json.loads(raw)
-            choices = parsed.get("choices") or []
-            if not choices or not isinstance(choices[0], dict):
-                raise ValueError("API response missing choices[0]")
-            msg = choices[0].get("message") or {}
-            content = msg.get("content")
-            if not isinstance(content, str) or not content.strip():
-                raise ValueError("API response missing assistant content")
-            usage = parsed.get("usage") if isinstance(parsed.get("usage"), dict) else {}
-            return content.strip(), usage, attempt
-        except urllib.error.HTTPError as exc:
-            err_body = ""
+    reserved_tokens = 0
+    try:
+        for attempt in range(1, retries + 2):
+            remaining = deadline - clock()
+            if remaining <= 0:
+                raise _TriageCallError(
+                    f"repository timeout deadline ({timeout_seconds}s) exceeded",
+                    attempt - 1,
+                    reserved_tokens,
+                )
+            reserved_tokens += max(0, attempt_est_tokens)
+            req = urllib.request.Request(endpoint, data=body, headers=headers, method="POST")
             try:
-                err_body = exc.read().decode("utf-8", errors="replace")[:200]
-            except OSError:
-                pass
-            last_err = f"HTTP {exc.code}: {err_body}".strip()
-            if exc.code in RETRYABLE_HTTP_CODES and attempt <= retries:
-                sleeper(2)
-                continue
-            raise _TriageCallError(f"{last_err} (attempts={attempt})", attempt) from None
-        except (urllib.error.URLError, TimeoutError, socket.timeout, OSError) as exc:
-            last_err = f"transport error: {exc}"
-            if attempt <= retries:
-                sleeper(2)
-                continue
-            raise _TriageCallError(f"{last_err} (attempts={attempt})", attempt) from None
-        except json.JSONDecodeError as exc:
-            raise _TriageCallError(
-                f"API response was not valid JSON: {exc} (attempts={attempt})", attempt
-            ) from None
-        except ValueError as exc:
-            raise _TriageCallError(f"{exc} (attempts={attempt})", attempt) from None
+                if use_alarm:
+                    signal.setitimer(signal.ITIMER_REAL, max(0.05, remaining))
+                with opener(req, timeout=remaining) as resp:
+                    chunks: list[bytes] = []
+                    while True:
+                        if clock() >= deadline:
+                            raise TimeoutError("repository triage deadline exceeded")
+                        chunk = resp.read(4096)
+                        if not chunk:
+                            break
+                        chunks.append(chunk)
+                    raw = b"".join(chunks).decode("utf-8", errors="replace")
+                if use_alarm:
+                    signal.setitimer(signal.ITIMER_REAL, 0)
+                parsed = json.loads(raw)
+                choices = parsed.get("choices") or []
+                if not choices or not isinstance(choices[0], dict):
+                    raise ValueError("API response missing choices[0]")
+                msg = choices[0].get("message") or {}
+                content = msg.get("content")
+                if not isinstance(content, str) or not content.strip():
+                    raise ValueError("API response missing assistant content")
+                usage = parsed.get("usage") if isinstance(parsed.get("usage"), dict) else {}
+                prior_reserved = reserved_tokens - max(0, attempt_est_tokens)
+                reported_prompt = int(usage.get("prompt_tokens") or 0)
+                reported_completion = int(usage.get("completion_tokens") or 0)
+                reported_total = int(usage.get("total_tokens") or (reported_prompt + reported_completion))
+                final_charge = prior_reserved + (reported_total if reported_total > 0 else max(0, attempt_est_tokens))
+                return content.strip(), usage, attempt, final_charge
+            except urllib.error.HTTPError as exc:
+                if use_alarm:
+                    signal.setitimer(signal.ITIMER_REAL, 0)
+                err_body = ""
+                try:
+                    err_body = exc.read().decode("utf-8", errors="replace")[:200]
+                except OSError:
+                    pass
+                last_err = f"HTTP {exc.code}: {err_body}".strip()
+                if exc.code in RETRYABLE_HTTP_CODES and attempt <= retries:
+                    cap_reason = _can_retry(reserved_tokens)
+                    if cap_reason:
+                        raise _TriageCallError(f"{last_err}; {cap_reason} (attempts={attempt})", attempt, reserved_tokens) from None
+                    wait_left = deadline - clock()
+                    if wait_left <= 0.5:
+                        raise _TriageCallError(
+                            f"{last_err}; deadline exhausted before retry (attempts={attempt})",
+                            attempt,
+                            reserved_tokens,
+                        ) from None
+                    sleeper(min(2.0, wait_left))
+                    continue
+                raise _TriageCallError(f"{last_err} (attempts={attempt})", attempt, reserved_tokens) from None
+            except (urllib.error.URLError, TimeoutError, socket.timeout, OSError) as exc:
+                if use_alarm:
+                    signal.setitimer(signal.ITIMER_REAL, 0)
+                last_err = f"transport error: {exc}"
+                if attempt <= retries:
+                    cap_reason = _can_retry(reserved_tokens)
+                    if cap_reason:
+                        raise _TriageCallError(f"{last_err}; {cap_reason} (attempts={attempt})", attempt, reserved_tokens) from None
+                    wait_left = deadline - clock()
+                    if wait_left <= 0.5:
+                        raise _TriageCallError(
+                            f"{last_err}; deadline exhausted before retry (attempts={attempt})",
+                            attempt,
+                            reserved_tokens,
+                        ) from None
+                    sleeper(min(2.0, wait_left))
+                    continue
+                raise _TriageCallError(f"{last_err} (attempts={attempt})", attempt, reserved_tokens) from None
+            except json.JSONDecodeError as exc:
+                if use_alarm:
+                    signal.setitimer(signal.ITIMER_REAL, 0)
+                raise _TriageCallError(
+                    f"API response was not valid JSON: {exc} (attempts={attempt})",
+                    attempt,
+                    reserved_tokens,
+                ) from None
+            except ValueError as exc:
+                if use_alarm:
+                    signal.setitimer(signal.ITIMER_REAL, 0)
+                raise _TriageCallError(f"{exc} (attempts={attempt})", attempt, reserved_tokens) from None
+    finally:
+        if use_alarm:
+            signal.setitimer(signal.ITIMER_REAL, 0)
+            signal.signal(signal.SIGALRM, prev_handler)
 
-    raise _TriageCallError(last_err or "triage request failed", attempt)
+    raise _TriageCallError(last_err or "triage request failed", attempt, reserved_tokens)
 
 
 def run_triage(
@@ -235,6 +334,7 @@ def run_triage(
     report_link: str = "security-assessment.md",
     opener=urllib.request.urlopen,
     sleeper=time.sleep,
+    clock=time.monotonic,
 ) -> dict:
     """Execute bounded triage for a single repository; always returns meta dict."""
     meta: dict = {
@@ -297,6 +397,7 @@ def run_triage(
         try:
             empty_triage = {
                 "summary": "No open findings in findings.json require triage.",
+                "summary_citations": [],
                 "groups": [],
                 "remediation_items": [],
                 "possible_false_positives": [],
@@ -385,7 +486,7 @@ def run_triage(
         return meta
 
     try:
-        content, usage, attempts = call_github_models(
+        content, usage, attempts, charged_tokens = call_github_models(
             endpoint=endpoint,
             token=token,
             model=model,
@@ -394,18 +495,20 @@ def run_triage(
             max_output_tokens=max_output_tokens,
             timeout_seconds=timeout_seconds,
             max_retries=max_retries,
+            attempt_est_tokens=est_tokens,
+            max_tokens_per_repo=max_tokens_per_repo,
+            run_remaining=remaining,
             opener=opener,
             sleeper=sleeper,
+            clock=clock,
         )
         meta["attempts"] = attempts
         meta["prompt_tokens"] = int(usage.get("prompt_tokens") or 0)
         meta["completion_tokens"] = int(usage.get("completion_tokens") or 0)
-        reported_total = int(
-            usage.get("total_tokens") or (meta["prompt_tokens"] + meta["completion_tokens"])
-        )
-        meta["total_tokens"] = reported_total if reported_total > 0 else est_tokens
+        meta["total_tokens"] = charged_tokens
     except _TriageCallError as exc:
         meta["attempts"] = exc.attempts
+        meta["total_tokens"] = exc.charged_tokens
         meta["status"] = "failed"
         meta["reason"] = str(exc)
         _remove_outputs(json_out, md_out)
@@ -414,6 +517,7 @@ def run_triage(
         return meta
     except Exception as exc:
         meta["status"] = "failed"
+        meta["total_tokens"] = est_tokens
         meta["reason"] = str(exc)
         _remove_outputs(json_out, md_out)
         _write_meta(meta_out, meta)

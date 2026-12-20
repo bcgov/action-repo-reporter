@@ -25,7 +25,7 @@ ADVISORY_RE = re.compile(
 )
 
 TOP_LEVEL_KEYS = frozenset(
-    {"summary", "groups", "remediation_items", "possible_false_positives"}
+    {"summary", "summary_citations", "groups", "remediation_items", "possible_false_positives"}
 )
 GROUP_KEYS = frozenset({"name", "rationale", "finding_ids", "citations"})
 REMEDIATION_KEYS = frozenset(
@@ -143,16 +143,18 @@ def _check_text(
     fixed_ids: set[str],
     known_advisories: set[str],
     errors: list[str],
-) -> None:
+    allowed_prose_ids: set[str] | None = None,
+) -> set[str]:
+    found_ids: set[str] = set()
     if not isinstance(value, str):
         errors.append(f"{path}: expected string")
-        return
+        return found_ids
     if not value.strip():
         errors.append(f"{path}: must not be empty")
-        return
+        return found_ids
     if "\x00" in value:
         errors.append(f"{path}: contains null byte")
-        return
+        return found_ids
     if len(value) > max_len:
         errors.append(f"{path}: exceeds max length ({len(value)} > {max_len})")
     for m in FINDING_ID_RE.finditer(value):
@@ -163,10 +165,17 @@ def _check_text(
             errors.append(f"{path}: references fixed/non-open finding ID {token}")
         elif token not in open_ids:
             errors.append(f"{path}: references unknown finding ID {token}")
+        elif allowed_prose_ids is not None and token not in allowed_prose_ids:
+            errors.append(
+                f"{path}: references uncited finding ID {token} (must appear in this entry's citations)"
+            )
+        else:
+            found_ids.add(token)
     for m in ADVISORY_RE.finditer(value):
         token = m.group(1).upper()
         if token not in known_advisories:
             errors.append(f"{path}: references advisory/CWE not in findings.json: {m.group(1)}")
+    return found_ids
 
 
 def _check_keys(
@@ -288,6 +297,26 @@ def validate_triage(triage_data: object, findings_data: object) -> list[str]:
     open_map, fixed_ids, known_advisories = build_findings_index(findings_data)
     open_ids = set(open_map.keys())
 
+    if open_ids:
+        summary_cited = _validate_citations(
+            triage_data.get("summary_citations"),
+            "$.summary_citations",
+            open_ids,
+            open_map,
+            fixed_ids,
+            errors,
+        )
+    else:
+        raw_sc = triage_data.get("summary_citations")
+        if not isinstance(raw_sc, list):
+            errors.append("$.summary_citations: expected list")
+            summary_cited = set()
+        elif raw_sc:
+            errors.append("$.summary_citations: must be empty when findings.json has no open findings")
+            summary_cited = set()
+        else:
+            summary_cited = set()
+
     if "summary" in triage_data:
         _check_text(
             triage_data["summary"],
@@ -297,6 +326,7 @@ def validate_triage(triage_data: object, findings_data: object) -> list[str]:
             fixed_ids,
             known_advisories,
             errors,
+            allowed_prose_ids=summary_cited,
         )
 
     groups = triage_data.get("groups")
@@ -311,13 +341,19 @@ def validate_triage(triage_data: object, findings_data: object) -> list[str]:
                 errors.append(f"{gpath}: expected object")
                 continue
             _check_keys(grp, GROUP_KEYS, gpath, errors)
-            _check_text(grp.get("name"), f"{gpath}.name", MAX_TITLE_LEN, open_ids, fixed_ids, known_advisories, errors)
-            _check_text(grp.get("rationale"), f"{gpath}.rationale", MAX_TEXT_LEN, open_ids, fixed_ids, known_advisories, errors)
             fids = _validate_finding_id_list(grp.get("finding_ids"), f"{gpath}.finding_ids", open_ids, fixed_ids, errors)
             cited = _validate_citations(grp.get("citations"), f"{gpath}.citations", fids, open_map, fixed_ids, errors)
             uncited = sorted(fids - cited)
             if uncited:
                 errors.append(f"{gpath}: finding_ids missing citations: {', '.join(uncited)}")
+            _check_text(
+                grp.get("name"), f"{gpath}.name", MAX_TITLE_LEN,
+                open_ids, fixed_ids, known_advisories, errors, allowed_prose_ids=cited,
+            )
+            _check_text(
+                grp.get("rationale"), f"{gpath}.rationale", MAX_TEXT_LEN,
+                open_ids, fixed_ids, known_advisories, errors, allowed_prose_ids=cited,
+            )
 
     items = triage_data.get("remediation_items")
     if not isinstance(items, list):
@@ -337,9 +373,6 @@ def validate_triage(triage_data: object, findings_data: object) -> list[str]:
                 errors.append(f"{ipath}.rank: must be a positive integer")
             else:
                 ranks.append(rank)
-            _check_text(item.get("title"), f"{ipath}.title", MAX_TITLE_LEN, open_ids, fixed_ids, known_advisories, errors)
-            _check_text(item.get("fix_direction"), f"{ipath}.fix_direction", MAX_TEXT_LEN, open_ids, fixed_ids, known_advisories, errors)
-            _check_text(item.get("rationale"), f"{ipath}.rationale", MAX_TEXT_LEN, open_ids, fixed_ids, known_advisories, errors)
             effort = item.get("effort")
             if not isinstance(effort, str) or effort not in ALLOWED_EFFORTS:
                 errors.append(f"{ipath}.effort: must be one of {sorted(ALLOWED_EFFORTS)}")
@@ -348,6 +381,18 @@ def validate_triage(triage_data: object, findings_data: object) -> list[str]:
             uncited = sorted(fids - cited)
             if uncited:
                 errors.append(f"{ipath}: finding_ids missing citations: {', '.join(uncited)}")
+            _check_text(
+                item.get("title"), f"{ipath}.title", MAX_TITLE_LEN,
+                open_ids, fixed_ids, known_advisories, errors, allowed_prose_ids=cited,
+            )
+            _check_text(
+                item.get("fix_direction"), f"{ipath}.fix_direction", MAX_TEXT_LEN,
+                open_ids, fixed_ids, known_advisories, errors, allowed_prose_ids=cited,
+            )
+            _check_text(
+                item.get("rationale"), f"{ipath}.rationale", MAX_TEXT_LEN,
+                open_ids, fixed_ids, known_advisories, errors, allowed_prose_ids=cited,
+            )
         if ranks and sorted(ranks) != list(range(1, len(items) + 1)):
             errors.append(f"$.remediation_items: ranks must be sequential 1..{len(items)}, got {ranks}")
 
@@ -376,7 +421,10 @@ def validate_triage(triage_data: object, findings_data: object) -> list[str]:
             cited = _validate_citations(fp.get("citations"), f"{fpath}.citations", allowed, open_map, fixed_ids, errors)
             if allowed and not cited:
                 errors.append(f"{fpath}: missing verified citation for {fid}")
-            _check_text(fp.get("reason"), f"{fpath}.reason", MAX_TEXT_LEN, open_ids, fixed_ids, known_advisories, errors)
+            _check_text(
+                fp.get("reason"), f"{fpath}.reason", MAX_TEXT_LEN,
+                open_ids, fixed_ids, known_advisories, errors, allowed_prose_ids=cited,
+            )
 
     if not open_ids:
         for key in ("groups", "remediation_items", "possible_false_positives"):

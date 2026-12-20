@@ -101,6 +101,14 @@ def render_triage(
             "",
             safe_text(triage_data["summary"]),
             "",
+        ]
+    )
+    summary_citations = triage_data.get("summary_citations") or []
+    if summary_citations:
+        lines.append(f"- **Citations:** {_format_citations(summary_citations)}")
+        lines.append("")
+    lines.extend(
+        [
             "## Finding Groups",
             "",
         ]

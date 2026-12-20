@@ -71,6 +71,10 @@ def _sample_findings() -> dict:
 def _sample_triage() -> dict:
     return {
         "summary": "Prioritize AUTHZ-001 before DEPS-001 (CWE-862 / CVE-2026-1234).",
+        "summary_citations": [
+            {"finding_id": "AUTHZ-001", "file": "api/src/admin.ts", "line": 42},
+            {"finding_id": "DEPS-001", "file": "package-lock.json", "line": 100},
+        ],
         "groups": [
             {
                 "name": "Access control",
@@ -117,10 +121,10 @@ def _sample_triage() -> dict:
 
 class _FakeHTTPResponse:
     def __init__(self, payload: dict):
-        self._bytes = json.dumps(payload).encode("utf-8")
+        self._buf = io.BytesIO(json.dumps(payload).encode("utf-8"))
 
-    def read(self) -> bytes:
-        return self._bytes
+    def read(self, size: int = -1) -> bytes:
+        return self._buf.read(size)
 
     def __enter__(self):
         return self
@@ -226,6 +230,44 @@ class TriageValidatorTests(unittest.TestCase):
         )
         self.assertEqual([], validator.validate_triage(t, _sample_findings()))
 
+    def test_rejects_summary_without_citations_and_uncited_entry_prose(self):
+        t_no_sum = _sample_triage()
+        t_no_sum["summary"] = "All administrative endpoints are exploitable."
+        t_no_sum["summary_citations"] = []
+        t_no_sum["groups"] = []
+        t_no_sum["remediation_items"] = []
+        t_no_sum["possible_false_positives"] = []
+        errs = validator.validate_triage(t_no_sum, _sample_findings())
+        self.assertTrue(any("$.summary_citations" in e for e in errs), errs)
+
+        t_sum_uncited = _sample_triage()
+        t_sum_uncited["summary_citations"] = [
+            {"finding_id": "AUTHZ-001", "file": "api/src/admin.ts", "line": 42}
+        ]
+        errs_sum = validator.validate_triage(t_sum_uncited, _sample_findings())
+        self.assertTrue(any("uncited finding ID DEPS-001" in e for e in errs_sum), errs_sum)
+
+        t_grp = _sample_triage()
+        t_grp["groups"][0]["rationale"] = "AUTHZ-001 and DEPS-001 both need remediation."
+        errs_grp = validator.validate_triage(t_grp, _sample_findings())
+        self.assertTrue(any("$.groups[0].rationale" in e and "DEPS-001" in e for e in errs_grp), errs_grp)
+
+        t_rem = _sample_triage()
+        t_rem["remediation_items"][0]["fix_direction"] = "Fix AUTHZ-001 and then DEPS-001."
+        errs_rem = validator.validate_triage(t_rem, _sample_findings())
+        self.assertTrue(
+            any("$.remediation_items[0].fix_direction" in e and "DEPS-001" in e for e in errs_rem),
+            errs_rem,
+        )
+
+        t_fp = _sample_triage()
+        t_fp["possible_false_positives"][0]["reason"] = "DEPS-001 is mitigated by AUTHZ-001."
+        errs_fp = validator.validate_triage(t_fp, _sample_findings())
+        self.assertTrue(
+            any("$.possible_false_positives[0].reason" in e and "AUTHZ-001" in e for e in errs_fp),
+            errs_fp,
+        )
+
     def test_empty_findings_requires_empty_triage_lists(self):
         f = {"repository": "bcgov/clean", "commit": "abc", "findings": [], "fixed": []}
         t = _sample_triage()
@@ -262,6 +304,7 @@ class TriageRendererTests(unittest.TestCase):
         f = _sample_findings()
         f["findings"][0]["evidence"] = [{"file": "src/a|b.ts", "line": 42, "snippet": "x"}]
         t = _sample_triage()
+        t["summary_citations"][0] = {"finding_id": "AUTHZ-001", "file": "src/a|b.ts", "line": 42}
         t["groups"][0]["citations"] = [{"finding_id": "AUTHZ-001", "file": "src/a|b.ts", "line": 42}]
         t["remediation_items"][0]["citations"] = [{"finding_id": "AUTHZ-001", "file": "src/a|b.ts", "line": 42}]
         md = renderer.render_triage(t, f)
@@ -381,11 +424,12 @@ class TriageRunnerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             meta, root = self._run_with(
                 tmp, _sample_findings(), enabled=True, token="tok",
+                max_tokens_per_repo=20000, max_tokens_per_run=40000,
                 opener=fake_opener, sleeper=lambda _: None,
             )
             self.assertEqual("ok", meta["status"])
             self.assertEqual(2, meta["attempts"])
-            self.assertEqual(500, meta["total_tokens"])
+            self.assertEqual(meta["estimated_tokens"] + 500, meta["total_tokens"])
             self.assertTrue((root / "triage.json").exists())
             self.assertTrue((root / "triage.md").exists())
 
@@ -405,8 +449,49 @@ class TriageRunnerTests(unittest.TestCase):
             )
             self.assertEqual("failed", meta["status"])
             self.assertEqual(1, meta["attempts"])
+            self.assertEqual(meta["estimated_tokens"], meta["total_tokens"])
             self.assertEqual(1, calls["n"])
             self.assertFalse((root / "triage.md").exists())
+
+    def test_retry_refused_on_budget_cap_and_hard_deadline(self):
+        calls = {"n": 0}
+
+        def always_503(req, timeout=0):
+            calls["n"] += 1
+            raise urllib.error.HTTPError(
+                req.full_url, 503, "Service Unavailable", None, io.BytesIO(b"down")
+            )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            # First attempt fits in 6000, second attempt (2 * est) exceeds 6000 per-repo cap.
+            meta, _ = self._run_with(
+                tmp, _sample_findings(), enabled=True, token="tok",
+                max_tokens_per_repo=6000, max_tokens_per_run=40000,
+                opener=always_503, sleeper=lambda _: None,
+            )
+            self.assertEqual("failed", meta["status"])
+            self.assertEqual(1, meta["attempts"])
+            self.assertEqual(1, calls["n"])
+            self.assertEqual(meta["estimated_tokens"], meta["total_tokens"])
+            self.assertIn("retry skipped", meta["reason"])
+
+        now = {"t": 0.0}
+
+        def slow_503(req, timeout=0):
+            now["t"] += 59.8
+            raise urllib.error.HTTPError(
+                req.full_url, 503, "Service Unavailable", None, io.BytesIO(b"down")
+            )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            meta, _ = self._run_with(
+                tmp, _sample_findings(), enabled=True, token="tok",
+                timeout_seconds=60, max_tokens_per_repo=20000, max_tokens_per_run=40000,
+                opener=slow_503, sleeper=lambda _: None, clock=lambda: now["t"],
+            )
+            self.assertEqual("failed", meta["status"])
+            self.assertEqual(1, meta["attempts"])
+            self.assertIn("deadline exhausted", meta["reason"])
 
     def test_zero_usage_falls_back_to_estimate_and_tracks_retry_attempts(self):
         def zero_usage_opener(req, timeout=0):
@@ -430,10 +515,12 @@ class TriageRunnerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             meta, _ = self._run_with(
                 tmp, _sample_findings(), enabled=True, token="tok",
+                max_tokens_per_repo=20000, max_tokens_per_run=40000,
                 opener=always_503, sleeper=lambda _: None,
             )
             self.assertEqual("failed", meta["status"])
             self.assertEqual(2, meta["attempts"])
+            self.assertEqual(2 * meta["estimated_tokens"], meta["total_tokens"])
 
     def test_rejects_non_https_endpoint_and_non_list_findings(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -502,6 +589,9 @@ class TriageWorkflowSecurityTests(unittest.TestCase):
         self.assertIn("timeout-minutes: 20", triage_block)
         self.assertIn("scripts/render-triage.py", gen)
         self.assertIn("needs.triage.outputs.has_artifacts == 'true'", gen)
+        self.assertIn("id: dl_triage", gen)
+        self.assertIn("TRIAGE_DOWNLOAD_OUTCOME", gen)
+        self.assertIn("rm -rf triage-artifacts", gen)
         self.assertIn('rm -f "$out/triage.json" "$out/triage.md"', gen)
 
 

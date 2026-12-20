@@ -267,6 +267,8 @@ jobs:
           merge-multiple: false
 
       - name: Download Triage Drafts (optional)
+        id: dl_triage
+        continue-on-error: true
         if: needs.triage.result == 'success' && needs.triage.outputs.has_artifacts == 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -292,6 +294,8 @@ jobs:
         env:
           ASSESS_RESULT: ${{ needs.assess.result }}
           TRIAGE_RESULT: ${{ needs.triage.result }}
+          TRIAGE_HAS_ARTIFACTS: ${{ needs.triage.outputs.has_artifacts }}
+          TRIAGE_DOWNLOAD_OUTCOME: ${{ steps.dl_triage.outcome }}
         run: |
           set -euo pipefail
           # Failed preflight/substance gates must never publish even if diagnostic artifacts exist.
@@ -301,6 +305,9 @@ jobs:
           fi
           if [ "${TRIAGE_RESULT:-}" != "success" ]; then
             echo "::warning::Triage job result was '${TRIAGE_RESULT:-missing}'; publishing deterministic reports without triage drafts"
+          elif [ "${TRIAGE_HAS_ARTIFACTS:-}" = "true" ] && [ "${TRIAGE_DOWNLOAD_OUTCOME:-}" != "success" ]; then
+            echo "::warning::Triage artifact download failed ('${TRIAGE_DOWNLOAD_OUTCOME:-missing}'); discarding partial drafts and publishing deterministic reports"
+            rm -rf triage-artifacts
           fi
           mkdir -p artifacts
           find artifacts -type f 2>/dev/null | sort || true
@@ -336,7 +343,7 @@ jobs:
               rm -f "$out/cover-letter.md"
             fi
             tdir="triage-artifacts/$name"
-            if [ "${TRIAGE_RESULT:-}" = "success" ] && [ -s "$tdir/triage.json" ]; then
+            if [ "${TRIAGE_RESULT:-}" = "success" ] && [ "${TRIAGE_DOWNLOAD_OUTCOME:-}" = "success" ] && [ -s "$tdir/triage.json" ]; then
               t_model=""
               if [ -s "$tdir/triage-meta.json" ]; then
                 t_model="$(jq -r '.model // empty' "$tdir/triage-meta.json" 2>/dev/null || true)"
