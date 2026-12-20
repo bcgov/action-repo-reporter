@@ -16,6 +16,7 @@ Reports land in this repo under `reports/<repo>/` via a single pull request.
 | Findings (JSON) | `reports/<repo>/findings.json` |
 | Bounded risk score | `reports/<repo>/score.json` (`0–100`, diminishing returns on Medium/Low) |
 | Human report | `reports/<repo>/security-assessment.md` |
+| Draft triage (optional) | `reports/<repo>/triage.md` and `triage.json` (non-authoritative draft only) |
 
 **How to read severity:** Critical / High / Medium / Low. Scores use a bounded 0–100 scale (`min(100, 25*C + min(40, 8*H) + min(15, round(4*ln(1+M))) + min(5, round(0.2*L)))`) so a few minor items do not inflate well-maintained repos into 100s — always read the findings table.
 
@@ -45,6 +46,9 @@ A run that only writes files on the runner (or calls `noop` without that PR) is 
     (e.g. `nr-fom,pubcode` or `bcgov/nr-fom`). Empty = all five:
     `bcgov/nr-fom`, `bcgov/nr-hydrometric-rating-curve`, `bcgov/nr-results-exam`,
     `bcgov/nr-seedtransfer-map`, `bcgov/pubcode`.
+  - Optional input `enable_triage`: `true` to run the bounded, non-blocking draft
+    triage step using GitHub Models (default `false`).
+  - Optional input `triage_model`: model override (default `openai/gpt-4.1-mini`).
 
 The reusable assessor (`.github/workflows/security-assessment.yml`) is
 `workflow_call` only — do not dispatch it directly. Findings JSON and chapter
@@ -68,7 +72,47 @@ After the first successful publish PR merges, browse:
    installs scanners, runs [scripts/security-evidence.sh](scripts/security-evidence.sh),
    scripts compile `reports/findings.json` + `reports/security-assessment.md`,
    [scripts/score.py](scripts/score.py) validates cites and scores.
-3. **Secrets:** optional `SECURITY_ALERTS_TOKEN` for cross-repo alert APIs.
+3. **Secrets:** optional `SECURITY_ALERTS_TOKEN` for cross-repo alert APIs (explicitly mapped only to `assess`, never passed to `triage`).
+
+## Draft Triage Step (Optional, Bounded, Non-Blocking)
+
+After deterministic assessments finish, an isolated `triage` job in
+[generate-reports.yml](.github/workflows/generate-reports.yml) can draft a
+reviewable remediation triage artifact (`reports/<repo>/triage.md` and
+`triage.json`) from each target's compiled `findings.json`.
+
+- **What it does:** Groups related open findings, ranks remediation drafts with
+  effort estimates and rationale, and flags possible false positives for human
+  review.
+- **What it cannot do:** It cannot create, delete, dismiss, suppress, re-score,
+  or change the severity/disposition of any finding; file issues; merge PRs;
+  write to any target repository; or read `SECURITY_ALERTS_TOKEN`. It runs with
+  `permissions: { contents: read, models: read }` only, sees only bounded open
+  findings inside `<findings_data>` delimiters, and never publishes free-form
+  agent-authored Markdown (output is schema- and citation-validated by
+  [scripts/validate-triage.py](scripts/validate-triage.py), then rendered safely
+  by [scripts/render-triage.py](scripts/render-triage.py) and re-validated in
+  `commit-reports`).
+- **How to enable or disable:** Off by default. Enable per run via the
+  `enable_triage` `workflow_dispatch` input, or persistently with repository
+  variable `RSA_TRIAGE_ENABLED=true`. Set it to `false` (or remove it) to
+  disable triage completely.
+- **Cost and flake controls:** Configurable via repository variables:
+  `RSA_TRIAGE_MODEL` (default `openai/gpt-4.1-mini`),
+  `RSA_TRIAGE_MAX_INPUT_CHARS` (`60000`),
+  `RSA_TRIAGE_MAX_TOKENS_PER_REPO` (`16000`),
+  `RSA_TRIAGE_MAX_TOKENS_PER_RUN` (`60000`),
+  `RSA_TRIAGE_MAX_OUTPUT_TOKENS` (`3000`), and
+  `RSA_TRIAGE_TIMEOUT_SECONDS` (`90`), with at most 1 retry on transient HTTP
+  429/5xx or transport errors. Repositories with 0 open findings skip the model
+  call. Any skip, budget exhaustion, timeout, API error, or validation failure
+  emits a `::warning::` annotation, omits/removes stale `triage.md` and
+  `triage.json`, records usage/status in the workflow summary, and still
+  publishes the deterministic report byte-identically.
+- **How to review:** Treat `triage.md` strictly as a draft checklist inside the
+  reports pull request. Verify suggested remediation steps and any flagged
+  possible false positives against `findings.json`, `score.json`, and
+  `security-assessment.md` before acting on them.
 
 ## How to add repositories
 
