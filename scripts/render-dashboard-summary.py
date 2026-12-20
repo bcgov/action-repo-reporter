@@ -57,7 +57,9 @@ def render_dashboard(reports_dir: pathlib.Path, artifact_map: dict[str, str] | N
         high = counts.get("High", 0)
         med = counts.get("Medium", 0)
         low = counts.get("Low", 0)
-        total = len(f.get("findings") or [])
+        all_findings = f.get("findings") or []
+        scored_findings = [x for x in all_findings if isinstance(x, dict) and x.get("dependency_scope") != "development"]
+        total = s.get("accepted_for_score", len(scored_findings))
         fixed = len(f.get("fixed") or [])
         repo_link = f"[{repo}](https://github.com/{repo})" if "/" in repo else f"`{repo}`"
         art_name = f"{(repo if '/' in repo else f'bcgov/{repo}').replace('/', '-')}-security-assessment"
@@ -79,12 +81,15 @@ def render_dashboard(reports_dir: pathlib.Path, artifact_map: dict[str, str] | N
         commit = f.get("commit") or "unknown"
         score = s.get("score", 0)
         findings = f.get("findings") or []
+        scored = [x for x in findings if isinstance(x, dict) and x.get("dependency_scope") != "development"]
+        dev_only = [x for x in findings if isinstance(x, dict) and x.get("dependency_scope") == "development"]
         fixed = f.get("fixed") or []
         gaps = f.get("coverage_gaps") or []
         cover_letter = d / "cover-letter.md"
 
+        dev_suffix = f", {len(dev_only)} dev-only" if dev_only else ""
         lines.append(f"<details>")
-        lines.append(f"<summary><strong>{repo}</strong> — Score: {score} / 100 ({len(findings)} findings, {len(fixed)} fixed)</summary>")
+        lines.append(f"<summary><strong>{repo}</strong> — Score: {score} / 100 ({len(scored)} findings{dev_suffix}, {len(fixed)} fixed)</summary>")
         lines.append("")
         lines.append(f"Commit: `{commit}`")
         dev_ids = s.get("dev_dependency_ids") or []
@@ -136,13 +141,15 @@ def render_dashboard(reports_dir: pathlib.Path, artifact_map: dict[str, str] | N
                 lines.append(f"- `{fid}`: {note}" if note else f"- `{fid}`")
             lines.append("")
 
-        if findings:
-            lines.append(f"**Top Open Findings ({min(5, len(findings))} of {len(findings)}):**")
-            for fnd in findings[:5]:
+        if scored:
+            lines.append(f"**Top Open Findings ({min(5, len(scored))} of {len(scored)}):**")
+            for fnd in scored[:5]:
                 fid = fnd.get("id", "UNKNOWN")
                 sev = fnd.get("severity", "Info")
                 title = fnd.get("title", "")
-                lines.append(f"- **{fid}** [{sev}]: {title}")
+                occ = fnd.get("occurrence_count")
+                occ_txt = f" ({occ} occurrences)" if isinstance(occ, int) and occ > 1 else ""
+                lines.append(f"- **{fid}** [{sev}]{occ_txt}: {title}")
             lines.append("")
 
         if gaps:

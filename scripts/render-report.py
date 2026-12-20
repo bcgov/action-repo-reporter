@@ -145,7 +145,7 @@ def render(data: dict) -> str:
     comp_scores: dict[str, int] = Counter()
     comp_findings: dict[str, list[str]] = {}
 
-    for f in findings:
+    for f in scored:
         cid = f.get("component")
         if not cid:
             evs = f.get("evidence") or []

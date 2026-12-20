@@ -3186,6 +3186,133 @@ class DedupeAndContextualizeTests(unittest.TestCase):
         wf = (ROOT / ".github/workflows/generate-reports.yml").read_text()
         self.assertIn('"bcgov/quickstart-openshift"', wf)
 
+    def test_review_regressions_authz_dedupe_versions_and_dashboard(self):
+        cf, sem, _, rr, dig = self.load()
+        spec_ds = importlib.util.spec_from_file_location("ds_r", ROOT / "scripts/render-dashboard-summary.py")
+        ds = importlib.util.module_from_spec(spec_ds)
+        spec_ds.loader.exec_module(ds)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            t = pathlib.Path(tmp)
+
+            # 1 & 2: DRF permissions.IsAuthenticated (ast.Attribute) must NOT be flagged,
+            # and unverified CBV + explicit AllowAny CBV must NOT merge into one High finding.
+            dj = t / "dj"
+            (dj / "app").mkdir(parents=True)
+            (dj / "manage.py").write_text("# manage\n")
+            (dj / "app/urls.py").write_text(
+                "# login_required(CommentedView)\n"
+                "urlpatterns = [path('x/', login_required(views.WrappedView.as_view()))]\n"
+            )
+            (dj / "app/views.py").write_text(
+                "from rest_framework import permissions\n"
+                "from rest_framework.views import APIView\n"
+                "class AttrProtected(APIView):\n"
+                "    permission_classes = [permissions.IsAuthenticated]\n"
+                "    def post(self, request): pass\n"
+                "class WrappedView(APIView):\n"
+                "    def post(self, request): pass\n"
+                "class UnverifiedCBV(APIView):\n"
+                "    def post(self, request): pass\n"
+                "class OpenCBV(APIView):\n"
+                "    permission_classes = [permissions.AllowAny]\n"
+                "    def post(self, request): pass\n"
+            )
+            dj_findings = sem.analyze_authz_django(dj)
+            titles = [f["title"] for f in dj_findings]
+            self.assertFalse(any("AttrProtected" in x for x in titles), titles)
+            self.assertFalse(any("WrappedView" in x for x in titles), titles)
+            ev = t / "dj_ev"; ev.mkdir()
+            c_dj = cf.Compiler("bcgov/dj", dj, ev)
+            c_dj.ingest_semantic_domains()
+            c_dj.dedupe_by_root_cause()
+            authz = [f for f in c_dj.findings if f["domain"] == "AUTHZ"]
+            self.assertEqual(2, len(authz), authz)
+            by_ver = {f["authz_verification"]: f for f in authz}
+            self.assertEqual("Medium", by_ver["unverified"]["severity"])
+            self.assertEqual("High", by_ver["explicit_allow_any"]["severity"])
+
+            # 3: NestJS commented or ThrottlerGuard must NOT suppress controller warnings.
+            nest = t / "nest"
+            (nest / "src").mkdir(parents=True)
+            (nest / "src/app.module.ts").write_text(
+                "// { provide: APP_GUARD, useClass: JwtAuthGuard }\n"
+                "export const p = { provide: APP_GUARD, useClass: ThrottlerGuard };\n"
+            )
+            (nest / "src/items.controller.ts").write_text(
+                "@Controller('items')\nexport class ItemsController {\n  @Post()\n  create() {}\n}\n"
+            )
+            self.assertEqual(1, len(sem.analyze_authz_nestjs(nest)))
+
+            # 4: Express parameterized middleware (keycloak.protect()) guards target router,
+            # and router.use(requireAuth) must NOT leak to app.use('/public', openRouter).
+            exp = t / "exp"
+            (exp / "routes").mkdir(parents=True)
+            (exp / "app.js").write_text(
+                "const itemsRouter = require('./routes/items.router');\n"
+                "const openRouter = require('./routes/open.router');\n"
+                "const inner = express.Router();\n"
+                "inner.use(requireAuth);\n"
+                "app.use('/api', keycloak.protect(), itemsRouter);\n"
+                "app.use('/public', openRouter);\n"
+            )
+            (exp / "routes/items.router.js").write_text("router.post('/x', handler);\n")
+            (exp / "routes/open.router.js").write_text("router.post('/y', handler);\n")
+            exp_findings = sem.analyze_authz_express(exp)
+            self.assertEqual(1, len(exp_findings), exp_findings)
+            self.assertIn("/y", exp_findings[0]["title"])
+
+            # 6: Multiple vulnerable versions of one package on the same lockfile line.
+            repo = t / "deps"
+            dep_ev = t / "deps_ev"
+            repo.mkdir(); dep_ev.mkdir()
+            (repo / "package-lock.json").write_text('{\n  "node_modules/minimatch": {}\n}\n')
+            (dep_ev / "osv-scanner.json").write_text(json.dumps({
+                "results": [{"source": {"path": "package-lock.json"}, "packages": [
+                    {"package": {"name": "minimatch", "version": "9.0.9"}, "vulnerabilities": [
+                        {"id": "GHSA-g3hv-75wg-m249", "summary": "ReDoS", "database_specific": {"severity": "MEDIUM"}}
+                    ]},
+                    {"package": {"name": "minimatch", "version": "10.2.6"}, "vulnerabilities": [
+                        {"id": "GHSA-g3hv-75wg-m249", "summary": "ReDoS", "database_specific": {"severity": "MEDIUM"}}
+                    ]},
+                ]}]
+            }))
+            dep_data = cf.Compiler("bcgov/deps", repo, dep_ev).run()
+            self.assertEqual(1, len(dep_data["findings"]))
+            self.assertEqual(2, dep_data["findings"][0]["occurrence_count"])
+            self.assertEqual(["9.0.9", "10.2.6"], dep_data["findings"][0]["versions"])
+
+            # 7: Dashboard summary excludes dev-only from Total Findings and Top Open Findings.
+            rep_root = t / "reports" / "demo"
+            rep_root.mkdir(parents=True)
+            (rep_root / "score.json").write_text(json.dumps({
+                "score": 3, "counts": {"Critical": 0, "High": 0, "Medium": 1, "Low": 0},
+                "accepted_for_score": 1, "dev_dependency_ids": ["DEPS-001"],
+            }))
+            (rep_root / "findings.json").write_text(json.dumps({
+                "repository": "bcgov/demo", "commit": "abc", "fixed": [],
+                "findings": [
+                    {"id": "DEPS-001", "severity": "Critical", "dependency_scope": "development", "title": "dev crit"},
+                    {"id": "INJ-001", "severity": "Medium", "title": "real med", "occurrence_count": 2},
+                ],
+            }))
+            dash = ds.render_dashboard(t / "reports")
+            self.assertIn("| 0 | 0 | 1 | 0 | 1 | 0 |", dash)
+            self.assertIn("(1 findings, 1 dev-only, 0 fixed)", dash)
+            self.assertIn("**Top Open Findings (1 of 1):**", dash)
+            self.assertNotIn("- **DEPS-001** [Critical]", dash)
+
+            # 8: Prod compose files and real .audit. SQLi are NOT capped; composer path is not containers-iac.
+            sev_prod, _ = cf.contextualize_semgrep_severity("trivy-mis", "docker-compose.prod.yml", "High", source="trivy")
+            self.assertEqual("High", sev_prod)
+            sev_audit, _ = cf.contextualize_semgrep_severity("python.lang.security.audit.sqli.formatted-sql", "app.py", "High", source="semgrep")
+            self.assertEqual("High", sev_audit)
+            sev_http_client, _ = cf.contextualize_semgrep_severity("generic.insecure-http-request", "app.py", "High", source="semgrep")
+            self.assertEqual("High", sev_http_client)
+            sev_codeql, _ = cf.contextualize_semgrep_severity("js/missing-integrity", "a.html", "High", source="codeql")
+            self.assertEqual("High", sev_codeql)
+            self.assertNotEqual("containers-iac", c_dj._semgrep_domain("php.lang.security.eval", {}, "vendor/composer/autoload.php"))
+
 
 if __name__ == "__main__":
     unittest.main()

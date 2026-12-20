@@ -1065,21 +1065,29 @@ _SEVERITY_CONTEXT_RULES: tuple[tuple[re.Pattern[str], str, str], ...] = (
      "Generic template CSRF rule; capped at Low pending confirmation of Django form/middleware context."),
     (re.compile(r"express-check-csurf-middleware-usage", re.I), "Low",
      "Generic Express CSRF heuristic; capped at Low pending confirmation of API/stateless auth model."),
-    (re.compile(r"insecure-http|http-server|no-https", re.I), "Low",
-     "Generic HTTP server rule; capped at Low where TLS is typically terminated at ingress/proxy."),
+    (re.compile(r"(?:^|[._-])http-server(?:$|[._-])|use-of-http-server|no-https-server", re.I), "Low",
+     "Generic HTTP server listener rule; capped at Low where TLS is typically terminated at ingress/proxy."),
 )
 
 
 def contextualize_semgrep_severity(check_id: str, path: str, raw_severity: str,
-                                   has_django: bool = True) -> tuple[str, str | None]:
+                                   has_django: bool = True,
+                                   source: str = "semgrep") -> tuple[str, str | None]:
     """Downgrade generic/audit/low-signal Semgrep rules instead of taking severity verbatim."""
     norm_path = path.replace("\\", "/").lower()
     fname = pathlib.PurePosixPath(norm_path).name
 
-    # Local docker-compose manifests are dev/local orchestration, not production cluster specs.
-    if re.match(r"^(?:docker-)?compose(?:\.[^.]+)?\.ya?ml$", fname):
+    # Local (non-prod) docker-compose manifests are dev/local orchestration, not production specs.
+    if (
+        source in ("semgrep", "trivy")
+        and re.match(r"^(?:docker-)?compose(?:\.[^.]+)?\.ya?ml$", fname)
+        and not re.search(r"(?:^|[._-])prod(?:uction)?(?:$|[._-])", fname)
+    ):
         if raw_severity in ("High", "Medium"):
             return "Low", "Local docker-compose manifest; verify production Kubernetes/OpenShift manifests separately."
+
+    if source != "semgrep":
+        return raw_severity, None
 
     # Django template CSRF rule firing when the repo has no Django app (e.g. static HTML docs).
     if re.search(r"django-no-csrf-token", check_id, re.I) and not has_django:
@@ -1091,13 +1099,6 @@ def contextualize_semgrep_severity(check_id: str, path: str, raw_severity: str,
             if SEVERITY_RANK.get(raw_severity, 3) < SEVERITY_RANK.get(max_sev, 3):
                 return max_sev, reason
             return raw_severity, reason
-
-    # Semgrep's own `.audit.` ruleset marks heuristic/context-dependent rules.
-    if ".audit." in check_id.lower():
-        if raw_severity == "High":
-            return "Medium", "Semgrep audit-tier rule (context-dependent); capped from High pending manual verification."
-        if raw_severity == "Medium":
-            return "Low", "Semgrep audit-tier rule (context-dependent); capped from Medium pending manual verification."
 
     return raw_severity, None
 
@@ -1530,7 +1531,7 @@ class Compiler:
             return "cicd"
         if re.search(r"\bworkflow\b", blob):
             return "cicd"
-        if any(x in blob for x in ("docker", "kubernetes", "k8s", "helm", "openshift", "dockerfile", "allowprivilege", "compose")):
+        if any(x in blob for x in ("docker", "kubernetes", "k8s", "helm", "openshift", "dockerfile", "allowprivilege")) or re.search(r"\b(?:docker-)?compose\b", blob):
             return "containers-iac"
         if any(x in blob for x in ("cors", "helmet", "debug", "cookie", "security-header", "missing-integrity", "csrf", "csurf", "http-server", "insecure-http")):
             return "configuration"
@@ -1747,7 +1748,7 @@ class Compiler:
                     continue
                 domain = "cicd" if path.startswith(".github/") else "containers-iac"
                 raw_m_sev = normalize_severity(m.get("Severity"))
-                m_sev, m_ctx = contextualize_semgrep_severity(mid, path, raw_m_sev, has_django=self._has_django)
+                m_sev, m_ctx = contextualize_semgrep_severity(mid, path, raw_m_sev, has_django=self._has_django, source="trivy")
                 self._add_finding(
                     domain=domain, severity=m_sev,
                     title=m_title,
@@ -2019,7 +2020,7 @@ class Compiler:
             sev_raw = rule.get("security_severity_level") or rule.get("severity") or most.get("level")
             norm_sev = normalize_severity(sev_raw)
             ctx_sev, ctx_note = (
-                contextualize_semgrep_severity(rule_id, domain_path, norm_sev, has_django=self._has_django)
+                contextualize_semgrep_severity(rule_id, domain_path, norm_sev, has_django=self._has_django, source=source)
                 if not is_trivy_vuln and domain_path
                 else (norm_sev, None)
             )
@@ -2594,7 +2595,8 @@ class Compiler:
                     continue
             rule_id = str(f.get("rule_id") or "").strip().lower()
             if rule_id:
-                key = (source, rule_id)
+                ver_tag = str(f.get("authz_verification") or "").strip().lower()
+                key = (source, f"{rule_id}|{ver_tag}" if ver_tag else rule_id)
                 if key in rule_index:
                     union(rule_index[key], i)
                 else:
@@ -2614,11 +2616,22 @@ class Compiler:
             merged_advs: list[str] = []
             merged_cwes: list[str] = []
             merged_owasp: list[str] = []
+            dep_versions: list[str] = []
             scope = primary.get("dependency_scope")
             scope_src = self._scope_source.get(primary_id)
             authz_ver = primary.get("authz_verification")
 
+            pkg_name = str(primary.get("package") or "")
+            ver_re = (
+                re.compile(r"^" + re.escape(pkg_name) + r"\s+([^\s:]+)")
+                if pkg_name else None
+            )
+
             for m in members:
+                if ver_re:
+                    mv = ver_re.match(str(m.get("title") or ""))
+                    if mv and mv.group(1) not in dep_versions:
+                        dep_versions.append(mv.group(1))
                 for ev in m.get("evidence") or []:
                     if not isinstance(ev, dict):
                         continue
@@ -2644,7 +2657,10 @@ class Compiler:
                     authz_ver = m["authz_verification"]
 
             primary["evidence"] = merged_ev
-            primary["occurrence_count"] = len(merged_ev) or len(members)
+            # Count distinct installs/members when multiple package versions share one lockfile line.
+            primary["occurrence_count"] = max(len(merged_ev), len(members))
+            if len(dep_versions) > 1:
+                primary["versions"] = dep_versions
             if merged_advs:
                 primary["advisory_ids"] = merged_advs
             if merged_cwes:

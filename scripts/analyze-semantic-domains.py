@@ -60,24 +60,166 @@ def _is_route_public(route_str: str) -> bool:
     return bool(segments & public_segments)
 
 
-def _nestjs_has_global_guard(repo_dir: pathlib.Path) -> bool:
-    """Detect APP_GUARD or app.useGlobalGuards registration in NestJS modules/entrypoints."""
+def _strip_js_comments(text: str) -> str:
+    """Remove // line comments and /* block comments */ while preserving newlines."""
+    def _repl(m: re.Match[str]) -> str:
+        s = m.group(0)
+        if s.startswith(("'", '"', "`")):
+            return s
+        return "\n" * s.count("\n")
+
+    pattern = re.compile(
+        r"'(?:\\.|[^'\\])*'|\"(?:\\.|[^\"\\])*\"|`(?:\\.|[^`\\])*`|//[^\n]*|/\*[\s\S]*?\*/"
+    )
+    return pattern.sub(_repl, text)
+
+
+def _strip_py_comments(text: str) -> str:
+    """Remove # comments outside string literals while preserving newlines."""
+    out: list[str] = []
+    for line in text.splitlines(keepends=True):
+        in_str: str | None = None
+        i = 0
+        while i < len(line):
+            ch = line[i]
+            if in_str:
+                if ch == "\\":
+                    i += 2
+                    continue
+                if ch == in_str:
+                    in_str = None
+            else:
+                if ch in ("'", '"'):
+                    in_str = ch
+                elif ch == "#":
+                    out.append("\n" if line.endswith("\n") else "")
+                    break
+            out.append(ch)
+            i += 1
+    return "".join(out)
+
+
+def _iter_call_args(text: str, pattern: re.Pattern[str]) -> list[tuple[str, str]]:
+    """Find calls matching `pattern` ending at '(' and return (receiver, balanced_arg_text)."""
+    results: list[tuple[str, str]] = []
+    for m in pattern.finditer(text):
+        recv = m.group(1).lower()
+        start = m.end()
+        depth = 1
+        i = start
+        n = len(text)
+        in_str: str | None = None
+        while i < n and depth > 0:
+            ch = text[i]
+            if in_str:
+                if ch == "\\":
+                    i += 2
+                    continue
+                if ch == in_str:
+                    in_str = None
+            else:
+                if ch in ("'", '"', "`"):
+                    in_str = ch
+                elif ch == "(":
+                    depth += 1
+                elif ch == ")":
+                    depth -= 1
+            i += 1
+        if depth == 0:
+            results.append((recv, text[start:i - 1]))
+    return results
+
+
+def _split_top_level_args(arg_text: str) -> list[str]:
+    """Split a call argument string on commas at paren/brace/bracket depth 0."""
+    parts: list[str] = []
+    buf: list[str] = []
+    depth = 0
+    in_str: str | None = None
+    i = 0
+    while i < len(arg_text):
+        ch = arg_text[i]
+        if in_str:
+            buf.append(ch)
+            if ch == "\\":
+                if i + 1 < len(arg_text):
+                    buf.append(arg_text[i + 1])
+                i += 2
+                continue
+            if ch == in_str:
+                in_str = None
+        else:
+            if ch in ("'", '"', "`"):
+                in_str = ch
+                buf.append(ch)
+            elif ch in ("(", "{", "["):
+                depth += 1
+                buf.append(ch)
+            elif ch in (")", "}", "]"):
+                depth = max(0, depth - 1)
+                buf.append(ch)
+            elif ch == "," and depth == 0:
+                piece = "".join(buf).strip()
+                if piece:
+                    parts.append(piece)
+                buf = []
+            else:
+                buf.append(ch)
+        i += 1
+    piece = "".join(buf).strip()
+    if piece:
+        parts.append(piece)
+    return parts
+
+
+def _nestjs_app_root(path: pathlib.Path, repo_dir: pathlib.Path) -> pathlib.Path:
+    """Return the enclosing NestJS app root (dir with nest-cli.json or package.json) inside repo_dir."""
+    root = repo_dir.resolve()
+    cur = path.resolve().parent
+    while cur != root and root in cur.parents:
+        if (cur / "nest-cli.json").is_file() or (cur / "package.json").is_file():
+            return cur
+        cur = cur.parent
+    return root
+
+
+def _nestjs_global_auth_guard_roots(repo_dir: pathlib.Path) -> set[pathlib.Path]:
+    """Detect app roots registering an auth-related APP_GUARD or app.useGlobalGuards(...)."""
+    auth_guard_re = re.compile(r"\b\w*(?:auth|jwt|role|perm|oidc|acl|session|keycloak)\w*guard\b", re.I)
+    app_guard_provider_re = re.compile(
+        r"provide\s*:\s*APP_GUARD\b[^}]{0,200}?use(?:Class|Existing|Factory|Value)\s*:\s*([^,}\n]+)",
+        re.S,
+    )
+    use_global_re = re.compile(r"\b(?:app\.)?(useGlobalGuards)\s*\(", re.I)
+    guarded_roots: set[pathlib.Path] = set()
     for p in repo_dir.rglob("*.ts"):
         if _is_ignored(p):
             continue
         if p.name != "main.ts" and not p.name.endswith(".module.ts"):
             continue
-        text = "\n".join(_safe_read_lines(p, repo_dir))
-        if re.search(r"\bAPP_GUARD\b|\buseGlobalGuards\s*\(", text):
-            return True
-    return False
+        raw = "\n".join(_safe_read_lines(p, repo_dir))
+        if not raw:
+            continue
+        text = _strip_js_comments(raw)
+        has_auth_guard = False
+        for m in app_guard_provider_re.finditer(text):
+            if auth_guard_re.search(m.group(1)):
+                has_auth_guard = True
+                break
+        if not has_auth_guard:
+            for _, args_str in _iter_call_args(text, use_global_re):
+                if auth_guard_re.search(args_str):
+                    has_auth_guard = True
+                    break
+        if has_auth_guard:
+            guarded_roots.add(_nestjs_app_root(p, repo_dir))
+    return guarded_roots
 
 
 def analyze_authz_nestjs(repo_dir: pathlib.Path) -> list[dict[str, Any]]:
     """Detect unprotected mutating endpoints in NestJS controllers."""
     findings = []
-    if _nestjs_has_global_guard(repo_dir):
-        return findings
+    guarded_roots = _nestjs_global_auth_guard_roots(repo_dir)
     ts_files = [p for p in repo_dir.rglob("*.controller.ts") if not _is_ignored(p)]
     all_ts = [p for p in repo_dir.rglob("*.ts") if not _is_ignored(p) and p not in ts_files]
     for p in all_ts:
@@ -89,6 +231,8 @@ def analyze_authz_nestjs(repo_dir: pathlib.Path) -> list[dict[str, Any]]:
     guard_terms = ("@UseGuards", "@Roles", "@Public", "@Auth")
 
     for path in sorted(ts_files):
+        if _nestjs_app_root(path, repo_dir) in guarded_roots:
+            continue
         lines = _safe_read_lines(path, repo_dir)
         rel_path = str(path.relative_to(repo_dir))
 
@@ -187,8 +331,9 @@ def _express_parent_guarded_files(
     repo_dir: pathlib.Path,
     middleware_auth_re: re.Pattern[str],
 ) -> set[pathlib.Path]:
-    """Return route files mounted under an auth middleware in a parent Express app/server file."""
-    guarded: set[pathlib.Path] = set()
+    """Return route files mounted exclusively under auth middleware in parent Express app/server files."""
+    guarded_mounts: set[pathlib.Path] = set()
+    unguarded_mounts: set[pathlib.Path] = set()
     mount_candidates = [
         p for p in repo_dir.rglob("*")
         if p.suffix in (".js", ".ts", ".mjs", ".cjs")
@@ -199,7 +344,7 @@ def _express_parent_guarded_files(
         r"(?:const|let|var)\s+(\w+)\s*=\s*require\s*\(\s*['\"](\.[^'\"]+)['\"]\s*\)"
         r"|import\s+(\w+)\s+from\s+['\"](\.[^'\"]+)['\"]"
     )
-    use_re = re.compile(r"\b(?:app|router)\.use\s*\(([^)]*)\)", re.I)
+    use_call_re = re.compile(r"\b(\w+)\.use\s*\(", re.I)
 
     def _resolve_import(importer: pathlib.Path, spec: str) -> pathlib.Path | None:
         base = (importer.parent / spec).resolve()
@@ -208,8 +353,8 @@ def _express_parent_guarded_files(
             return None
         for cand in (
             base,
-            base.with_suffix(".js"),
-            base.with_suffix(".ts"),
+            pathlib.Path(f"{base}.js"),
+            pathlib.Path(f"{base}.ts"),
             base / "index.js",
             base / "index.ts",
         ):
@@ -218,8 +363,10 @@ def _express_parent_guarded_files(
         return None
 
     for p in mount_candidates:
-        lines = _safe_read_lines(p, repo_dir)
-        text = "\n".join(lines)
+        raw = "\n".join(_safe_read_lines(p, repo_dir))
+        if not raw:
+            continue
+        text = _strip_js_comments(raw)
         imports: dict[str, pathlib.Path] = {}
         for m in require_re.finditer(text):
             ident = m.group(1) or m.group(3)
@@ -229,18 +376,30 @@ def _express_parent_guarded_files(
                 imports[ident] = target
         if not imports:
             continue
-        global_auth = False
-        for m in use_re.finditer(text):
-            raw_args = m.group(1)
-            parts = [a.strip() for a in raw_args.split(",") if a.strip()]
+        global_auth_by_recv: dict[str, bool] = {}
+        for recv, arg_text in _iter_call_args(text, use_call_re):
+            parts = _split_top_level_args(arg_text)
+            if not parts:
+                continue
             has_auth = any(middleware_auth_re.search(a) for a in parts)
             referenced = [imports[a] for a in parts if a in imports]
-            if not referenced and has_auth and not any(a.startswith(("'", '"')) for a in parts[:1]):
-                global_auth = True
-            elif referenced and (has_auth or global_auth):
+            if not referenced:
+                # Global middleware applies only to the same receiver (`app` vs `router`),
+                # and only when mounted without a path prefix or on `/`.
+                first_is_nonroot_path = (
+                    parts[0].startswith(("'", '"'))
+                    and parts[0].strip("'\"") not in ("", "/")
+                )
+                if has_auth and not first_is_nonroot_path:
+                    global_auth_by_recv[recv] = True
+            else:
+                is_guarded = has_auth or global_auth_by_recv.get(recv, False)
                 for target in referenced:
-                    guarded.add(target)
-    return guarded
+                    if is_guarded:
+                        guarded_mounts.add(target)
+                    else:
+                        unguarded_mounts.add(target)
+    return guarded_mounts - unguarded_mounts
 
 
 def analyze_authz_express(repo_dir: pathlib.Path) -> list[dict[str, Any]]:
@@ -347,70 +506,108 @@ def analyze_authz_express(repo_dir: pathlib.Path) -> list[dict[str, Any]]:
     return findings
 
 
-def _django_global_protections(repo_dir: pathlib.Path) -> tuple[bool, bool, set[str]]:
-    """Inspect Django settings.py and urls.py for repo-level auth protections.
+def _django_app_scope(path: pathlib.Path, repo_dir: pathlib.Path) -> pathlib.Path:
+    """Return the enclosing Django project root (dir containing manage.py) inside repo_dir."""
+    root = repo_dir.resolve()
+    cur = path.resolve().parent
+    while cur != root and root in cur.parents:
+        if (cur / "manage.py").is_file():
+            return cur
+        cur = cur.parent
+    return root
 
-    Returns (has_global_login_middleware, has_drf_default_auth_perm, url_wrapped_views).
+
+def _is_non_prod_settings_file(name: str) -> bool:
+    low = name.lower()
+    return any(tok in low for tok in ("test", "dev", "local", "example", "sample"))
+
+
+def _django_extract_default_perms(node: ast.expr) -> list[str] | None:
+    if isinstance(node, (ast.List, ast.Tuple)):
+        return [
+            elt.value for elt in node.elts
+            if isinstance(elt, ast.Constant) and isinstance(elt.value, str)
+        ]
+    return None
+
+
+def _django_global_protections(
+    repo_dir: pathlib.Path,
+) -> tuple[dict[pathlib.Path, bool], dict[pathlib.Path, bool], dict[pathlib.Path, set[str]]]:
+    """Inspect Django settings.py and urls.py per project root for global auth protections.
+
+    Returns (login_mw_by_root, drf_default_perm_by_root, url_wrapped_by_root).
     Note: Django's built-in AuthenticationMiddleware attaches request.user only; it
     does not reject unauthenticated requests, so it is intentionally excluded.
     """
-    has_login_mw = False
-    has_drf_default_perm = False
-    url_wrapped: set[str] = set()
+    login_mw_by_root: dict[pathlib.Path, bool] = {}
+    drf_perm_by_root: dict[pathlib.Path, bool] = {}
+    url_wrapped_by_root: dict[pathlib.Path, set[str]] = {}
     login_mw_re = re.compile(
         r"LoginRequiredMiddleware|GlobalLoginRequired|RequireLoginMiddleware|"
         r"AuthRequiredMiddleware|KeycloakMiddleware|OIDCAuthentication",
         re.I,
     )
-    for p in repo_dir.rglob("*.py"):
+    url_wrap_re = re.compile(r"login_required\s*\(\s*(?:[A-Za-z_]\w*\.)*?([A-Za-z_]\w*)(?:\s*\.as_view\s*\(|\s*[,)])")
+    for p in sorted(repo_dir.rglob("*.py")):
         if _is_ignored(p):
             continue
         name = p.name.lower()
-        if "settings" in name:
-            text = "\n".join(_safe_read_lines(p, repo_dir))
-            if not text:
+        scope = _django_app_scope(p, repo_dir)
+        if "settings" in name and not _is_non_prod_settings_file(name):
+            raw = "\n".join(_safe_read_lines(p, repo_dir))
+            if not raw:
                 continue
             try:
-                tree = ast.parse(text, filename=str(p))
+                tree = ast.parse(raw, filename=str(p))
             except SyntaxError:
                 continue
+            last_perms: list[str] | None = None
             for node in tree.body:
                 if not isinstance(node, ast.Assign):
                     continue
-                targets = [t.id for t in node.targets if isinstance(t, ast.Name)]
-                if "MIDDLEWARE" in targets and isinstance(node.value, (ast.List, ast.Tuple)):
-                    for elt in node.value.elts:
-                        if isinstance(elt, ast.Constant) and isinstance(elt.value, str):
-                            if login_mw_re.search(elt.value):
-                                has_login_mw = True
-                if "REST_FRAMEWORK" in targets and isinstance(node.value, ast.Dict):
-                    for k, v in zip(node.value.keys, node.value.values):
-                        if isinstance(k, ast.Constant) and k.value == "DEFAULT_PERMISSION_CLASSES":
-                            if isinstance(v, (ast.List, ast.Tuple)):
-                                perms = [
-                                    elt.value for elt in v.elts
-                                    if isinstance(elt, ast.Constant) and isinstance(elt.value, str)
-                                ]
-                                if (
-                                    perms
-                                    and not any("AllowAny" in pr for pr in perms)
-                                    and any(
-                                        any(ok in pr for ok in ("IsAuthenticated", "IsAdminUser", "DjangoModelPermissions"))
-                                        for pr in perms
-                                    )
-                                ):
-                                    has_drf_default_perm = True
+                for tgt in node.targets:
+                    if isinstance(tgt, ast.Name) and tgt.id == "MIDDLEWARE":
+                        if isinstance(node.value, (ast.List, ast.Tuple)):
+                            for elt in node.value.elts:
+                                if isinstance(elt, ast.Constant) and isinstance(elt.value, str):
+                                    if login_mw_re.search(elt.value):
+                                        login_mw_by_root[scope] = True
+                    elif isinstance(tgt, ast.Name) and tgt.id == "REST_FRAMEWORK":
+                        if isinstance(node.value, ast.Dict):
+                            for k, v in zip(node.value.keys, node.value.values):
+                                if isinstance(k, ast.Constant) and k.value == "DEFAULT_PERMISSION_CLASSES":
+                                    last_perms = _django_extract_default_perms(v)
+                    elif (
+                        isinstance(tgt, ast.Subscript)
+                        and isinstance(tgt.value, ast.Name)
+                        and tgt.value.id == "REST_FRAMEWORK"
+                        and isinstance(tgt.slice, ast.Constant)
+                        and tgt.slice.value == "DEFAULT_PERMISSION_CLASSES"
+                    ):
+                        last_perms = _django_extract_default_perms(node.value)
+            if last_perms is not None:
+                is_auth_default = bool(
+                    last_perms
+                    and not any("AllowAny" in pr for pr in last_perms)
+                    and any(
+                        any(ok in pr for ok in ("IsAuthenticated", "IsAdminUser", "DjangoModelPermissions"))
+                        for pr in last_perms
+                    )
+                )
+                drf_perm_by_root[scope] = is_auth_default
         elif name == "urls.py":
-            text = "\n".join(_safe_read_lines(p, repo_dir))
-            for m in re.finditer(r"login_required\s*\(\s*(?:\w+\.)*(\w+)", text):
-                url_wrapped.add(m.group(1))
-    return has_login_mw, has_drf_default_perm, url_wrapped
+            raw = "\n".join(_safe_read_lines(p, repo_dir))
+            text = _strip_py_comments(raw)
+            for m in url_wrap_re.finditer(text):
+                url_wrapped_by_root.setdefault(scope, set()).add(m.group(1))
+    return login_mw_by_root, drf_perm_by_root, url_wrapped_by_root
 
 
 def analyze_authz_django(repo_dir: pathlib.Path) -> list[dict[str, Any]]:
     """Detect unprotected mutating views in Django applications using AST parsing."""
     findings = []
-    has_login_mw, has_drf_default_perm, url_wrapped = _django_global_protections(repo_dir)
+    login_mw_by_root, drf_perm_by_root, url_wrapped_by_root = _django_global_protections(repo_dir)
     py_files = [
         p for p in repo_dir.rglob("*.py")
         if not _is_ignored(p)
@@ -418,6 +615,10 @@ def analyze_authz_django(repo_dir: pathlib.Path) -> list[dict[str, Any]]:
     ]
 
     for path in sorted(py_files):
+        scope = _django_app_scope(path, repo_dir)
+        has_login_mw = login_mw_by_root.get(scope, False)
+        has_drf_default_perm = drf_perm_by_root.get(scope, False)
+        url_wrapped = url_wrapped_by_root.get(scope, set())
         lines = _safe_read_lines(path, repo_dir)
         rel_path = str(path.relative_to(repo_dir))
         content = "\n".join(lines)
@@ -522,18 +723,23 @@ def analyze_authz_django(repo_dir: pathlib.Path) -> list[dict[str, Any]]:
 
                 perm_classes: list[str] = []
                 has_perm_attr = False
+                is_literal_empty_perm = False
                 for sub in node.body:
                     if isinstance(sub, ast.Assign):
                         for tgt in sub.targets:
                             if isinstance(tgt, ast.Name) and tgt.id == "permission_classes":
                                 has_perm_attr = True
                                 if isinstance(sub.value, (ast.List, ast.Tuple)):
-                                    perm_classes = [
-                                        elt.id for elt in sub.value.elts
-                                        if isinstance(elt, ast.Name)
-                                    ]
+                                    if len(sub.value.elts) == 0:
+                                        is_literal_empty_perm = True
+                                    else:
+                                        for elt in sub.value.elts:
+                                            if isinstance(elt, ast.Name):
+                                                perm_classes.append(elt.id)
+                                            elif isinstance(elt, ast.Attribute):
+                                                perm_classes.append(elt.attr)
 
-                explicit_opt_out = has_perm_attr and (not perm_classes or "AllowAny" in perm_classes)
+                explicit_opt_out = has_perm_attr and (is_literal_empty_perm or "AllowAny" in perm_classes)
                 is_drf_base = any(b in ("APIView", "ViewSet", "ModelViewSet") for b in base_names)
                 protected_globally = has_login_mw or (is_drf_base and has_drf_default_perm and not has_perm_attr)
                 is_protected = (
@@ -553,15 +759,17 @@ def analyze_authz_django(repo_dir: pathlib.Path) -> list[dict[str, Any]]:
                     snippet = lines[line_no - 1].strip() if line_no <= len(lines) else f"class {node.name}:"
                     if explicit_opt_out:
                         sev = "High"
+                        rule_id = "authz.django.explicit-open-cbv"
                         ver = "explicit_allow_any" if "AllowAny" in perm_classes else "explicit_empty_permissions"
                         impact = "State-changing class-based view explicitly clears or opens `permission_classes`, allowing unauthenticated API invocation."
                     else:
                         sev = "Medium"
+                        rule_id = "authz.django.unprotected-mutating-cbv"
                         ver = "unverified"
                         impact = "No authentication mixin, permission class, or recognized global protection was detected by static inspection; verify middleware or upstream auth before treating as High."
                     findings.append({
                         "severity": sev,
-                        "rule_id": "authz.django.unprotected-mutating-cbv",
+                        "rule_id": rule_id,
                         "authz_verification": ver,
                         "title": f"Django class-based view lacking authentication or permission classes: {node.name}",
                         "evidence": [{

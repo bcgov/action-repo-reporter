@@ -147,9 +147,31 @@ def deterministic_digest(data: dict, report_link: str) -> str:
     )
     lines.append("")
     text = "\n".join(lines)
-    words = text.split()
-    if len(words) > MAX_WORDS:
-        text = " ".join(words[:MAX_WORDS]) + "\n"
+    if len(text.split()) > MAX_WORDS:
+        # Trim line-by-line from the end before the footer (preserving markdown structure and dev-only summary).
+        kept = list(lines)
+        while len("\n".join(kept).split()) > MAX_WORDS and len(kept) > 8:
+            # Prefer dropping bullet items under optional sections, never the headline or dev-only line.
+            drop_idx = None
+            for i in range(len(kept) - 1, 5, -1):
+                ln = kept[i]
+                if ln.startswith("- ") and "development-only" not in ln.lower():
+                    drop_idx = i
+                    break
+            if drop_idx is None:
+                break
+            kept.pop(drop_idx)
+        text = "\n".join(kept)
+    if len(text.split()) > MAX_WORDS:
+        out_lines: list[str] = []
+        used = 0
+        for ln in text.splitlines():
+            w = len(ln.split())
+            if used + w > MAX_WORDS:
+                break
+            out_lines.append(ln)
+            used += w
+        text = "\n".join(out_lines) + "\n"
     return text
 
 
@@ -161,14 +183,23 @@ def try_llm_digest(data: dict, report_link: str, markdown_path: pathlib.Path | N
     if subprocess.call(["bash", "-lc", "command -v gh >/dev/null"], stdout=subprocess.DEVNULL) != 0:
         return None
     # Keep prompt tiny: only JSON summary, not full markdown rewrite.
+    all_findings = [f for f in (data.get("findings") or []) if isinstance(f, dict)]
+    scored = [f for f in all_findings if f.get("dependency_scope") != "development"]
+    dev_only = [f for f in all_findings if f.get("dependency_scope") == "development"]
     summary = {
         "repository": data.get("repository"),
-        "finding_ids": [f.get("id") for f in data.get("findings") or []],
+        "finding_ids": [f.get("id") for f in scored],
+        "dev_only_ids": [f.get("id") for f in dev_only],
         "fixed_ids": [f.get("id") for f in data.get("fixed") or []],
         "chapters": [{"id": c.get("id"), "status": c.get("status")} for c in data.get("chapters") or []],
         "top": [
-            {"id": f.get("id"), "severity": f.get("severity"), "title": f.get("title")}
-            for f in (data.get("findings") or [])[:8]
+            {
+                "id": f.get("id"),
+                "severity": f.get("severity"),
+                "title": f.get("title"),
+                "occurrence_count": f.get("occurrence_count"),
+            }
+            for f in scored[:8]
         ],
         "coverage_gaps": data.get("coverage_gaps") or [],
         "report_link": report_link,
@@ -176,7 +207,8 @@ def try_llm_digest(data: dict, report_link: str, markdown_path: pathlib.Path | N
     prompt = (
         "Write a <=300 word cover letter for a security assessment. "
         "Only cite finding IDs and chapter ids from the JSON. Do not invent findings, "
-        "CVEs, or chapters. Link to report_link. Return markdown only.\n\n"
+        "CVEs, or chapters. Headline scored counts from finding_ids/top only and list dev_only_ids separately. "
+        "Link to report_link. Return markdown only.\n\n"
         + json.dumps(summary)
     )
     try:
