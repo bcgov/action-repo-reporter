@@ -253,13 +253,15 @@ def call_github_models(
                 final_charge = prior_reserved + (reported_total if reported_total > 0 else max(0, attempt_est_tokens))
                 return content.strip(), usage, attempt, final_charge
             except urllib.error.HTTPError as exc:
-                if use_alarm:
-                    signal.setitimer(signal.ITIMER_REAL, 0)
                 err_body = ""
                 try:
-                    err_body = exc.read().decode("utf-8", errors="replace")[:200]
-                except OSError:
+                    if clock() < deadline:
+                        err_body = exc.read(4096).decode("utf-8", errors="replace")[:200]
+                except (OSError, TimeoutError):
                     pass
+                finally:
+                    if use_alarm:
+                        signal.setitimer(signal.ITIMER_REAL, 0)
                 last_err = f"HTTP {exc.code}: {err_body}".strip()
                 if exc.code in RETRYABLE_HTTP_CODES and attempt <= retries:
                     cap_reason = _can_retry(reserved_tokens)
