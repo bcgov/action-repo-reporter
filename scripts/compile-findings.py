@@ -1081,7 +1081,7 @@ def contextualize_semgrep_severity(check_id: str, path: str, raw_severity: str,
     if (
         source in ("semgrep", "trivy")
         and re.match(r"^(?:docker-)?compose(?:\.[^.]+)?\.ya?ml$", fname)
-        and not re.search(r"(?:^|[._-])prod(?:uction)?(?:$|[._-])", fname)
+        and not re.search(r"(?:^|[._/-])prod(?:uction)?(?:$|[._/-])", norm_path)
     ):
         if raw_severity in ("High", "Medium"):
             return "Low", "Local docker-compose manifest; verify production Kubernetes/OpenShift manifests separately."
@@ -2612,6 +2612,7 @@ class Compiler:
             primary = min(members, key=lambda m: SEVERITY_RANK.get(m.get("severity", "Low"), 9))
             primary_id = primary.get("id") or ""
             ev_seen: set[tuple[str | None, int | None]] = set()
+            install_seen: set[tuple[str | None, int | None, str, str]] = set()
             merged_ev: list[dict] = []
             merged_advs: list[str] = []
             merged_cwes: list[str] = []
@@ -2628,10 +2629,13 @@ class Compiler:
             )
 
             for m in members:
+                ver_str = ""
                 if ver_re:
                     mv = ver_re.match(str(m.get("title") or ""))
-                    if mv and mv.group(1) not in dep_versions:
-                        dep_versions.append(mv.group(1))
+                    if mv:
+                        ver_str = mv.group(1)
+                        if ver_str not in dep_versions:
+                            dep_versions.append(ver_str)
                 for ev in m.get("evidence") or []:
                     if not isinstance(ev, dict):
                         continue
@@ -2639,6 +2643,10 @@ class Compiler:
                     if ekey not in ev_seen:
                         ev_seen.add(ekey)
                         merged_ev.append(ev)
+                    if pkg_name:
+                        install_seen.add((ev.get("file"), ev.get("line"), pkg_name.lower(), ver_str))
+                    else:
+                        install_seen.add((ev.get("file"), ev.get("line"), "", ""))
                 for adv in m.get("advisory_ids") or []:
                     if adv not in merged_advs:
                         merged_advs.append(adv)
@@ -2657,8 +2665,9 @@ class Compiler:
                     authz_ver = m["authz_verification"]
 
             primary["evidence"] = merged_ev
-            # Count distinct installs/members when multiple package versions share one lockfile line.
-            primary["occurrence_count"] = max(len(merged_ev), len(members))
+            # Count distinct install identities (file, line, package, version) so alias records
+            # for the same install do not inflate occurrence_count while multi-version installs do.
+            primary["occurrence_count"] = len(install_seen) or len(merged_ev) or 1
             if len(dep_versions) > 1:
                 primary["versions"] = dep_versions
             if merged_advs:
@@ -2695,7 +2704,20 @@ class Compiler:
         self.ingest_github_alerts()
         self.seed_auth_crypto()
         self.ingest_semantic_domains()
+        # Assess reachability per installation before merging so an unimported supported
+        # lockfile cannot downgrade an unassessed/unsupported lockfile for the same advisory.
+        self.findings, vex_summary = assess_reachability(self.root, self.findings)
         self.dedupe_by_root_cause()
+        dep_findings = [f for f in self.findings if f.get("domain") == "DEPS"]
+        if isinstance(vex_summary, dict) and dep_findings:
+            vex_summary = dict(vex_summary)
+            vex_summary["total_dependency_findings"] = len(dep_findings)
+            vex_summary["reachable_findings"] = sum(
+                1 for f in dep_findings if f.get("reachability") == "reachable"
+            )
+            vex_summary["unreachable_findings"] = sum(
+                1 for f in dep_findings if f.get("reachability") == "unreachable"
+            )
         inventory = self.public_inventory()
         # Classify components and attribute findings
         components = classify_components(self.root, self.repo)
@@ -2704,8 +2726,6 @@ class Compiler:
         for f in self.fixed:
             f["component"] = attribute_finding_to_component(f, components)
 
-        # Reachability (VEX) analysis
-        self.findings, vex_summary = assess_reachability(self.root, self.findings)
         self.findings.sort(key=lambda f: (SEVERITY_RANK.get(f["severity"], 9), f["id"]))
 
         # Correlate exploit attack chains

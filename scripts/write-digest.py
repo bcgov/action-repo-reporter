@@ -186,8 +186,12 @@ def try_llm_digest(data: dict, report_link: str, markdown_path: pathlib.Path | N
     all_findings = [f for f in (data.get("findings") or []) if isinstance(f, dict)]
     scored = [f for f in all_findings if f.get("dependency_scope") != "development"]
     dev_only = [f for f in all_findings if f.get("dependency_scope") == "development"]
+    scored_counts = {s: sum(1 for f in scored if f.get("severity") == s) for s in ("Critical", "High", "Medium", "Low")}
+    dev_only_counts = {s: sum(1 for f in dev_only if f.get("severity") == s) for s in ("Critical", "High", "Medium", "Low")}
     summary = {
         "repository": data.get("repository"),
+        "scored_counts": scored_counts,
+        "dev_only_counts": dev_only_counts,
         "finding_ids": [f.get("id") for f in scored],
         "dev_only_ids": [f.get("id") for f in dev_only],
         "fixed_ids": [f.get("id") for f in data.get("fixed") or []],
@@ -207,7 +211,8 @@ def try_llm_digest(data: dict, report_link: str, markdown_path: pathlib.Path | N
     prompt = (
         "Write a <=300 word cover letter for a security assessment. "
         "Only cite finding IDs and chapter ids from the JSON. Do not invent findings, "
-        "CVEs, or chapters. Headline scored counts from finding_ids/top only and list dev_only_ids separately. "
+        "CVEs, or chapters. Report the exact scored severity totals from scored_counts "
+        "and list dev_only_ids / dev_only_counts separately rather than in headline counts. "
         "Link to report_link. Return markdown only.\n\n"
         + json.dumps(summary)
     )

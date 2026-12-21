@@ -3313,6 +3313,117 @@ class DedupeAndContextualizeTests(unittest.TestCase):
             self.assertEqual("High", sev_codeql)
             self.assertNotEqual("containers-iac", c_dj._semgrep_domain("php.lang.security.eval", {}, "vendor/composer/autoload.php"))
 
+    def test_copilot_review_round_two_regressions(self):
+        cf, sem, _, _, _ = self.load()
+        with tempfile.TemporaryDirectory() as tmp:
+            t = pathlib.Path(tmp)
+
+            # 1. NestJS monorepo apps/a guard must NOT suppress apps/b controller.
+            nest = t / "nest_mono"
+            (nest / "apps/a/src").mkdir(parents=True)
+            (nest / "apps/b/src").mkdir(parents=True)
+            (nest / "nest-cli.json").write_text("{}\n")
+            (nest / "package.json").write_text("{}\n")
+            (nest / "apps/a/src/app.module.ts").write_text(
+                "export const p = { provide: APP_GUARD, useClass: JwtAuthGuard };\n"
+            )
+            (nest / "apps/b/src/items.controller.ts").write_text(
+                "@Controller('items')\nexport class ItemsController {\n  @Post()\n  create() {}\n}\n"
+            )
+            self.assertEqual(1, len(sem.analyze_authz_nestjs(nest)))
+
+            # 2. Express middleware AFTER router must NOT suppress router findings.
+            exp = t / "exp_order"
+            (exp / "routes").mkdir(parents=True)
+            (exp / "app.js").write_text(
+                "const itemsRouter = require('./routes/items.router');\n"
+                "app.use('/api', itemsRouter, requireAuth);\n"
+            )
+            (exp / "routes/items.router.js").write_text("router.post('/x', handler);\n")
+            self.assertEqual(1, len(sem.analyze_authz_express(exp)))
+
+            # 3, 4, 5. Django MIDDLEWARE=[], REST_FRAMEWORK={}, and dual-mounted view.
+            dj = t / "dj_r2"
+            (dj / "app").mkdir(parents=True)
+            (dj / "manage.py").write_text("# manage\n")
+            (dj / "app/settings.py").write_text(
+                "MIDDLEWARE = ['django.contrib.auth.middleware.LoginRequiredMiddleware']\n"
+                "MIDDLEWARE = []\n"
+                "REST_FRAMEWORK = {'DEFAULT_PERMISSION_CLASSES': ['rest_framework.permissions.IsAuthenticated']}\n"
+                "REST_FRAMEWORK = {}\n"
+            )
+            (dj / "app/urls.py").write_text(
+                "from app import views\n"
+                "urlpatterns = [\n"
+                "    path('secure/', login_required(views.DualView.as_view())),\n"
+                "    path('open/', views.DualView.as_view()),\n"
+                "]\n"
+            )
+            (dj / "app/views.py").write_text(
+                "from rest_framework.views import APIView\n"
+                "def fbv(request):\n"
+                "    if request.method == 'POST': pass\n"
+                "class ImplicitDRF(APIView):\n"
+                "    def post(self, request): pass\n"
+                "class DualView(APIView):\n"
+                "    def post(self, request): pass\n"
+            )
+            titles = [f["title"] for f in sem.analyze_authz_django(dj)]
+            self.assertTrue(any("fbv" in x for x in titles), titles)
+            self.assertTrue(any("ImplicitDRF" in x for x in titles), titles)
+            self.assertTrue(any("DualView" in x for x in titles), titles)
+
+            # 6. Production directory components exempt compose files from Low cap.
+            for prod_path in ("production/docker-compose.yml", "deploy/prod/compose.yml"):
+                sev, _ = cf.contextualize_semgrep_severity("trivy-mis", prod_path, "High", source="trivy")
+                self.assertEqual("High", sev, prod_path)
+
+            # 7. Alias records for the same package/version/lockfile line count as 1 install.
+            repo = t / "alias"
+            ev = t / "alias_ev"
+            repo.mkdir(); ev.mkdir()
+            (repo / "package-lock.json").write_text('{\n  "node_modules/minimatch": {}\n}\n')
+            (ev / "osv-scanner.json").write_text(json.dumps({
+                "results": [{"source": {"path": "package-lock.json"}, "packages": [
+                    {"package": {"name": "minimatch", "version": "10.2.6"}, "vulnerabilities": [
+                        {"id": "CVE-2026-1111", "aliases": [], "summary": "ReDoS", "database_specific": {"severity": "MEDIUM"}},
+                        {"id": "GHSA-aaaa-bbbb-cccc", "aliases": ["CVE-2026-1111"], "summary": "ReDoS", "database_specific": {"severity": "MEDIUM"}},
+                    ]},
+                ]}]
+            }))
+            alias_data = cf.Compiler("bcgov/alias", repo, ev).run()
+            self.assertEqual(1, len(alias_data["findings"]))
+            self.assertEqual(1, alias_data["findings"][0]["occurrence_count"])
+
+            # 8. Unimported supported lockfile must NOT downgrade an unsupported lockfile for the same advisory.
+            rm = t / "reach_merge"
+            rm_ev = t / "reach_ev"
+            (rm / "web").mkdir(parents=True)
+            (rm / "svc").mkdir(parents=True)
+            rm_ev.mkdir()
+            (rm / "web/package-lock.json").write_text(json.dumps({
+                "packages": {"node_modules/foo": {"version": "1.0.0"}}
+            }))
+            (rm / "svc/go.sum").write_text("foo v1.0.0 h1:abc\n")
+            (rm_ev / "osv-scanner.json").write_text(json.dumps({
+                "results": [
+                    {"source": {"path": "web/package-lock.json"}, "packages": [
+                        {"package": {"name": "foo", "version": "1.0.0"}, "vulnerabilities": [
+                            {"id": "GHSA-merge-reach", "summary": "vuln", "database_specific": {"severity": "HIGH"}}
+                        ]}
+                    ]},
+                    {"source": {"path": "svc/go.sum"}, "packages": [
+                        {"package": {"name": "foo", "version": "1.0.0"}, "vulnerabilities": [
+                            {"id": "GHSA-merge-reach", "summary": "vuln", "database_specific": {"severity": "HIGH"}}
+                        ]}
+                    ]},
+                ]
+            }))
+            rm_data = cf.Compiler("bcgov/rm", rm, rm_ev).run()
+            self.assertEqual(1, len(rm_data["findings"]))
+            self.assertEqual("High", rm_data["findings"][0]["severity"])
+            self.assertEqual(2, rm_data["findings"][0]["occurrence_count"])
+
 
 if __name__ == "__main__":
     unittest.main()

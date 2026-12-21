@@ -173,10 +173,16 @@ def _split_top_level_args(arg_text: str) -> list[str]:
 
 
 def _nestjs_app_root(path: pathlib.Path, repo_dir: pathlib.Path) -> pathlib.Path:
-    """Return the enclosing NestJS app root (dir with nest-cli.json or package.json) inside repo_dir."""
+    """Return the enclosing NestJS app root inside repo_dir.
+
+    In a standard NestJS monorepo (`apps/<name>/...` or `libs/<name>/...`) sharing a root
+    `nest-cli.json`/`package.json`, isolate each sub-project directory as its own boundary.
+    """
     root = repo_dir.resolve()
     cur = path.resolve().parent
     while cur != root and root in cur.parents:
+        if cur.parent != root and cur.parent.name in ("apps", "libs"):
+            return cur
         if (cur / "nest-cli.json").is_file() or (cur / "package.json").is_file():
             return cur
         cur = cur.parent
@@ -381,24 +387,29 @@ def _express_parent_guarded_files(
             parts = _split_top_level_args(arg_text)
             if not parts:
                 continue
-            has_auth = any(middleware_auth_re.search(a) for a in parts)
-            referenced = [imports[a] for a in parts if a in imports]
-            if not referenced:
+            referenced_any = False
+            seen_auth = global_auth_by_recv.get(recv, False)
+            for part in parts:
+                if part.startswith(("'", '"')):
+                    continue
+                if part in imports:
+                    referenced_any = True
+                    target = imports[part]
+                    if seen_auth:
+                        guarded_mounts.add(target)
+                    else:
+                        unguarded_mounts.add(target)
+                elif middleware_auth_re.search(part):
+                    seen_auth = True
+            if not referenced_any:
                 # Global middleware applies only to the same receiver (`app` vs `router`),
                 # and only when mounted without a path prefix or on `/`.
                 first_is_nonroot_path = (
                     parts[0].startswith(("'", '"'))
                     and parts[0].strip("'\"") not in ("", "/")
                 )
-                if has_auth and not first_is_nonroot_path:
+                if seen_auth and not first_is_nonroot_path:
                     global_auth_by_recv[recv] = True
-            else:
-                is_guarded = has_auth or global_auth_by_recv.get(recv, False)
-                for target in referenced:
-                    if is_guarded:
-                        guarded_mounts.add(target)
-                    else:
-                        unguarded_mounts.add(target)
     return guarded_mounts - unguarded_mounts
 
 
@@ -533,22 +544,37 @@ def _django_extract_default_perms(node: ast.expr) -> list[str] | None:
 
 def _django_global_protections(
     repo_dir: pathlib.Path,
-) -> tuple[dict[pathlib.Path, bool], dict[pathlib.Path, bool], dict[pathlib.Path, set[str]]]:
+) -> tuple[dict[pathlib.Path, bool], dict[pathlib.Path, bool], dict[pathlib.Path, set[tuple[str, str]]]]:
     """Inspect Django settings.py and urls.py per project root for global auth protections.
 
-    Returns (login_mw_by_root, drf_default_perm_by_root, url_wrapped_by_root).
+    Returns (login_mw_by_root, drf_default_perm_by_root, url_wrapped_only_by_root).
     Note: Django's built-in AuthenticationMiddleware attaches request.user only; it
     does not reject unauthenticated requests, so it is intentionally excluded.
+    `url_wrapped_only_by_root` only contains `(module_hint, view_name)` pairs that have
+    at least one `login_required(...)` mount and zero unwrapped mounts in the project root.
     """
     login_mw_by_root: dict[pathlib.Path, bool] = {}
     drf_perm_by_root: dict[pathlib.Path, bool] = {}
-    url_wrapped_by_root: dict[pathlib.Path, set[str]] = {}
+    wrapped_mounts: dict[pathlib.Path, set[tuple[str, str]]] = {}
+    unwrapped_mounts: dict[pathlib.Path, set[tuple[str, str]]] = {}
     login_mw_re = re.compile(
         r"LoginRequiredMiddleware|GlobalLoginRequired|RequireLoginMiddleware|"
         r"AuthRequiredMiddleware|KeycloakMiddleware|OIDCAuthentication",
         re.I,
     )
-    url_wrap_re = re.compile(r"login_required\s*\(\s*(?:[A-Za-z_]\w*\.)*?([A-Za-z_]\w*)(?:\s*\.as_view\s*\(|\s*[,)])")
+    url_wrap_re = re.compile(r"login_required\s*\(\s*((?:[A-Za-z_]\w*\.)*[A-Za-z_]\w*)(?:\s*\.as_view\s*\(|\s*[,)])")
+    url_bare_re = re.compile(r"\b(?:re_)?path\s*\([^,]+,\s*((?:[A-Za-z_]\w*\.)*[A-Za-z_]\w*)(?:\s*\.as_view\s*\(|\s*[,)])")
+
+    def _split_view_ref(expr: str, import_map: dict[str, str]) -> tuple[str, str]:
+        parts = expr.split(".")
+        vname = parts[-1]
+        if len(parts) > 1:
+            mod_alias = ".".join(parts[:-1])
+            mod_hint = import_map.get(mod_alias, import_map.get(parts[0], parts[0]))
+        else:
+            mod_hint = import_map.get(vname, "")
+        return mod_hint.replace(".", "/").lower(), vname
+
     for p in sorted(repo_dir.rglob("*.py")):
         if _is_ignored(p):
             continue
@@ -562,18 +588,27 @@ def _django_global_protections(
                 tree = ast.parse(raw, filename=str(p))
             except SyntaxError:
                 continue
+            last_login_mw: bool | None = None
             last_perms: list[str] | None = None
+            saw_rf = False
             for node in tree.body:
                 if not isinstance(node, ast.Assign):
                     continue
                 for tgt in node.targets:
                     if isinstance(tgt, ast.Name) and tgt.id == "MIDDLEWARE":
                         if isinstance(node.value, (ast.List, ast.Tuple)):
-                            for elt in node.value.elts:
-                                if isinstance(elt, ast.Constant) and isinstance(elt.value, str):
-                                    if login_mw_re.search(elt.value):
-                                        login_mw_by_root[scope] = True
+                            last_login_mw = any(
+                                isinstance(elt, ast.Constant)
+                                and isinstance(elt.value, str)
+                                and bool(login_mw_re.search(elt.value))
+                                for elt in node.value.elts
+                            )
+                        else:
+                            # Non-literal replacement cannot be statically verified as enforcing login.
+                            last_login_mw = False
                     elif isinstance(tgt, ast.Name) and tgt.id == "REST_FRAMEWORK":
+                        saw_rf = True
+                        last_perms = None
                         if isinstance(node.value, ast.Dict):
                             for k, v in zip(node.value.keys, node.value.values):
                                 if isinstance(k, ast.Constant) and k.value == "DEFAULT_PERMISSION_CLASSES":
@@ -585,8 +620,11 @@ def _django_global_protections(
                         and isinstance(tgt.slice, ast.Constant)
                         and tgt.slice.value == "DEFAULT_PERMISSION_CLASSES"
                     ):
+                        saw_rf = True
                         last_perms = _django_extract_default_perms(node.value)
-            if last_perms is not None:
+            if last_login_mw is not None:
+                login_mw_by_root[scope] = last_login_mw
+            if saw_rf:
                 is_auth_default = bool(
                     last_perms
                     and not any("AllowAny" in pr for pr in last_perms)
@@ -599,9 +637,63 @@ def _django_global_protections(
         elif name == "urls.py":
             raw = "\n".join(_safe_read_lines(p, repo_dir))
             text = _strip_py_comments(raw)
+            import_map: dict[str, str] = {}
+            try:
+                utree = ast.parse(raw, filename=str(p))
+                for unode in utree.body:
+                    if isinstance(unode, ast.ImportFrom):
+                        mod = unode.module or ""
+                        for alias in unode.names:
+                            local = alias.asname or alias.name
+                            import_map[local] = f"{mod}.{alias.name}" if mod else alias.name
+                    elif isinstance(unode, ast.Import):
+                        for alias in unode.names:
+                            local = alias.asname or alias.name.split(".")[0]
+                            import_map[local] = alias.name
+            except SyntaxError:
+                pass
             for m in url_wrap_re.finditer(text):
-                url_wrapped_by_root.setdefault(scope, set()).add(m.group(1))
-    return login_mw_by_root, drf_perm_by_root, url_wrapped_by_root
+                expr = m.group(1)
+                if expr == "login_required":
+                    continue
+                wrapped_mounts.setdefault(scope, set()).add(_split_view_ref(expr, import_map))
+            for m in url_bare_re.finditer(text):
+                expr = m.group(1)
+                if expr == "login_required" or expr.endswith(".login_required"):
+                    continue
+                if expr == "include" or expr.endswith(".include"):
+                    continue
+                unwrapped_mounts.setdefault(scope, set()).add(_split_view_ref(expr, import_map))
+
+    url_wrapped_only: dict[pathlib.Path, set[tuple[str, str]]] = {}
+    for scope, wset in wrapped_mounts.items():
+        uset = unwrapped_mounts.get(scope, set())
+        url_wrapped_only[scope] = wset - uset
+    return login_mw_by_root, drf_perm_by_root, url_wrapped_only
+
+
+def _is_django_view_url_wrapped(
+    rel_path: str,
+    view_name: str,
+    url_wrapped: set[tuple[str, str]],
+) -> bool:
+    """Match a view's module path and name against wrapped-only URL mounts."""
+    norm = rel_path.replace("\\", "/").lower()
+    if norm.endswith(".py"):
+        norm = norm[:-3]
+    for mod_hint, vname in url_wrapped:
+        if vname != view_name:
+            continue
+        if not mod_hint:
+            return True
+        if norm == mod_hint or norm.endswith("/" + mod_hint) or mod_hint.endswith("/" + vname.lower()):
+            if mod_hint.endswith("/" + vname.lower()):
+                parent_mod = mod_hint[: -(len(vname) + 1)]
+                if norm == parent_mod or norm.endswith("/" + parent_mod):
+                    return True
+            else:
+                return True
+    return False
 
 
 def analyze_authz_django(repo_dir: pathlib.Path) -> list[dict[str, Any]]:
@@ -675,7 +767,7 @@ def analyze_authz_django(repo_dir: pathlib.Path) -> list[dict[str, Any]]:
                             mutating = True
                             break
 
-                if mutating and not is_protected and not has_login_mw and node.name not in url_wrapped:
+                if mutating and not is_protected and not has_login_mw and not _is_django_view_url_wrapped(rel_path, node.name, url_wrapped):
                     line_no = node.lineno
                     snippet = lines[line_no - 1].strip() if line_no <= len(lines) else f"def {node.name}(request):"
                     findings.append({
@@ -743,7 +835,7 @@ def analyze_authz_django(repo_dir: pathlib.Path) -> list[dict[str, Any]]:
                 is_drf_base = any(b in ("APIView", "ViewSet", "ModelViewSet") for b in base_names)
                 protected_globally = has_login_mw or (is_drf_base and has_drf_default_perm and not has_perm_attr)
                 is_protected = (
-                    node.name in url_wrapped
+                    _is_django_view_url_wrapped(rel_path, node.name, url_wrapped)
                     or has_auth_mixin
                     or protected_globally
                     or (
