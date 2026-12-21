@@ -38,8 +38,10 @@ def render(data: dict) -> str:
     gaps = data.get("coverage_gaps") or []
     tools = data.get("tools") or {}
 
-    counts = Counter(f.get("severity") for f in findings if f.get("severity") in SEV_ORDER)
+    scored = [f for f in findings if f.get("dependency_scope") != "development"]
     dev_only = [f for f in findings if f.get("dependency_scope") == "development"]
+    counts = Counter(f.get("severity") for f in scored if f.get("severity") in SEV_ORDER)
+    dev_counts = Counter(f.get("severity") for f in dev_only if f.get("severity") in SEV_ORDER)
     domain_counts = Counter(f.get("domain") for f in findings if f.get("domain"))
     vex = data.get("vex_summary") or {}
     chains = data.get("attack_chains") or []
@@ -56,7 +58,7 @@ def render(data: dict) -> str:
     # Executive summary
     lines.append("## Executive summary")
     lines.append("")
-    top = findings[:5]
+    top = scored[:5]
     top_txt = ", ".join(f"{f['id']} ({f['severity']})" for f in top) if top else "none"
     gap_txt = "; ".join(gaps[:3]) if gaps else "none named"
     vex_txt = ""
@@ -68,11 +70,13 @@ def render(data: dict) -> str:
     dev_txt = ""
     if dev_only:
         dev_txt = (
-            f" {len(dev_only)} development-only dependency finding(s) are listed "
+            f" {len(dev_only)} development-only dependency finding(s) "
+            f"(Critical {dev_counts['Critical']}, High {dev_counts['High']}, "
+            f"Medium {dev_counts['Medium']}, Low {dev_counts['Low']}) are listed "
             "but excluded from the main score."
         )
     lines.append(
-        f"{len(findings)} open finding(s) "
+        f"{len(scored)} scored open finding(s) "
         f"(Critical {counts['Critical']}, High {counts['High']}, "
         f"Medium {counts['Medium']}, Low {counts['Low']}); "
         f"{len(fixed)} confirmed-fixed / not-a-finding. "
@@ -91,14 +95,20 @@ def render(data: dict) -> str:
         lines.append(f"| {c.get('id')} | {c.get('status')} | {len(c.get('finding_ids') or [])} |")
     lines.append("")
 
-    # Severity totals
+    # Severity totals (scored findings; dev-only listed separately)
     lines.append("## Severity totals")
     lines.append("")
-    lines.append("| Severity | Count |")
+    lines.append("| Severity | Scored |")
     lines.append("|---|---|")
     for s in SEV_ORDER:
         lines.append(f"| {s} | {counts[s]} |")
     lines.append("")
+    if dev_only:
+        lines.append("| Severity (dev-only, excluded from score) | Count |")
+        lines.append("|---|---|")
+        for s in SEV_ORDER:
+            lines.append(f"| {s} | {dev_counts[s]} |")
+        lines.append("")
     lines.append("| Domain | Findings |")
     lines.append("|---|---|")
     for d, n in sorted(domain_counts.items()):
@@ -135,7 +145,7 @@ def render(data: dict) -> str:
     comp_scores: dict[str, int] = Counter()
     comp_findings: dict[str, list[str]] = {}
 
-    for f in findings:
+    for f in scored:
         cid = f.get("component")
         if not cid:
             evs = f.get("evidence") or []
@@ -307,8 +317,19 @@ def render(data: dict) -> str:
         lines.append(f"### {f.get('id')}: {f.get('title')}")
         lines.append("")
         lines.append(f"- **Severity:** {f.get('severity')}")
+        if f.get("raw_severity") and f.get("raw_severity") != f.get("severity"):
+            lines.append(f"- **Raw scanner severity:** {f.get('raw_severity')}")
+        if f.get("severity_context"):
+            lines.append(f"- **Context:** {f.get('severity_context')}")
+        if f.get("authz_verification"):
+            lines.append(f"- **AUTHZ verification:** {f.get('authz_verification')}")
         lines.append(f"- **Domain:** {f.get('domain')}")
         lines.append(f"- **Source:** {f.get('source')}")
+        if f.get("rule_id"):
+            lines.append(f"- **Rule:** `{f.get('rule_id')}`")
+        occ = f.get("occurrence_count")
+        if isinstance(occ, int) and occ > 1:
+            lines.append(f"- **Occurrences:** {occ} (grouped by root cause)")
         if f.get("dependency_scope"):
             scope = f.get("dependency_scope")
             if scope == "development":

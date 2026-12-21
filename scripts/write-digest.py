@@ -71,30 +71,39 @@ def deterministic_digest(data: dict, report_link: str) -> str:
     fixed = data.get("fixed") or []
     gaps = data.get("coverage_gaps") or []
     chapters = data.get("chapters") or []
+    scored = [f for f in findings if isinstance(f, dict) and f.get("dependency_scope") != "development"]
+    dev_only = [f for f in findings if isinstance(f, dict) and f.get("dependency_scope") == "development"]
     counts = {"Critical": 0, "High": 0, "Medium": 0, "Low": 0}
-    for f in findings:
+    for f in scored:
         if f.get("severity") in counts:
             counts[f["severity"]] += 1
+    dev_counts = {"Critical": 0, "High": 0, "Medium": 0, "Low": 0}
+    for f in dev_only:
+        if f.get("severity") in dev_counts:
+            dev_counts[f["severity"]] += 1
     analyzed = sum(1 for c in chapters if c.get("status") == "analyzed")
     not_assessed = sum(1 for c in chapters if c.get("status") == "not_assessed")
-    top = findings[:5]
+    top = scored[:5]
     lines = [
         f"# Cover letter: {repo}",
         "",
         f"This digest summarizes the scripted security assessment for `{repo}`. "
         f"The source of truth is the compiled report at [{report_link}]({report_link}).",
         "",
-        f"Open findings: {len(findings)} "
+        f"Open findings: {len(scored)} "
         f"(Critical {counts['Critical']}, High {counts['High']}, "
         f"Medium {counts['Medium']}, Low {counts['Low']}); "
+        f"dev-only excluded from score: {len(dev_only)}; "
         f"confirmed-fixed / not-a-finding: {len(fixed)}. "
         f"Chapters analyzed: {analyzed}; not_assessed: {not_assessed}.",
         "",
     ]
     if top:
-        lines.append("Highest-priority items (by severity order in findings.json):")
+        lines.append("Highest-priority scored items (by severity order in findings.json):")
         for f in top:
-            lines.append(f"- {f['id']} ({f.get('severity')}): {f.get('title')}")
+            occ = f.get("occurrence_count")
+            occ_txt = f" ({occ} occurrences)" if isinstance(occ, int) and occ > 1 else ""
+            lines.append(f"- {f['id']} ({f.get('severity')}){occ_txt}: {f.get('title')}")
         lines.append("")
     if fixed:
         lines.append(
@@ -106,11 +115,12 @@ def deterministic_digest(data: dict, report_link: str) -> str:
             if note and entry.get("disposition") == "not_a_finding":
                 lines.append(f"- {entry.get('id')}: {note}")
         lines.append("")
-    dev_only = [f for f in findings if isinstance(f, dict) and f.get("dependency_scope") == "development"]
     if dev_only:
         lines.append(
-            f"{len(dev_only)} development-only dependency finding(s) are listed in the report "
-            "and excluded from the main score: " + ", ".join(f.get("id") for f in dev_only if f.get("id")) + "."
+            f"Development-only dependency findings (excluded from main score): {len(dev_only)} "
+            f"(Critical {dev_counts['Critical']}, High {dev_counts['High']}, "
+            f"Medium {dev_counts['Medium']}, Low {dev_counts['Low']}) — "
+            + ", ".join(f.get("id") for f in dev_only if f.get("id")) + "."
         )
         lines.append("")
     sast = [i for i in (data.get("sast_evidence") or []) if isinstance(i, dict) and i.get("tool")]
@@ -137,9 +147,31 @@ def deterministic_digest(data: dict, report_link: str) -> str:
     )
     lines.append("")
     text = "\n".join(lines)
-    words = text.split()
-    if len(words) > MAX_WORDS:
-        text = " ".join(words[:MAX_WORDS]) + "\n"
+    if len(text.split()) > MAX_WORDS:
+        # Trim line-by-line from the end before the footer (preserving markdown structure and dev-only summary).
+        kept = list(lines)
+        while len("\n".join(kept).split()) > MAX_WORDS and len(kept) > 8:
+            # Prefer dropping bullet items under optional sections, never the headline or dev-only line.
+            drop_idx = None
+            for i in range(len(kept) - 1, 5, -1):
+                ln = kept[i]
+                if ln.startswith("- ") and "development-only" not in ln.lower():
+                    drop_idx = i
+                    break
+            if drop_idx is None:
+                break
+            kept.pop(drop_idx)
+        text = "\n".join(kept)
+    if len(text.split()) > MAX_WORDS:
+        out_lines: list[str] = []
+        used = 0
+        for ln in text.splitlines():
+            w = len(ln.split())
+            if used + w > MAX_WORDS:
+                break
+            out_lines.append(ln)
+            used += w
+        text = "\n".join(out_lines) + "\n"
     return text
 
 
@@ -151,14 +183,27 @@ def try_llm_digest(data: dict, report_link: str, markdown_path: pathlib.Path | N
     if subprocess.call(["bash", "-lc", "command -v gh >/dev/null"], stdout=subprocess.DEVNULL) != 0:
         return None
     # Keep prompt tiny: only JSON summary, not full markdown rewrite.
+    all_findings = [f for f in (data.get("findings") or []) if isinstance(f, dict)]
+    scored = [f for f in all_findings if f.get("dependency_scope") != "development"]
+    dev_only = [f for f in all_findings if f.get("dependency_scope") == "development"]
+    scored_counts = {s: sum(1 for f in scored if f.get("severity") == s) for s in ("Critical", "High", "Medium", "Low")}
+    dev_only_counts = {s: sum(1 for f in dev_only if f.get("severity") == s) for s in ("Critical", "High", "Medium", "Low")}
     summary = {
         "repository": data.get("repository"),
-        "finding_ids": [f.get("id") for f in data.get("findings") or []],
+        "scored_counts": scored_counts,
+        "dev_only_counts": dev_only_counts,
+        "finding_ids": [f.get("id") for f in scored],
+        "dev_only_ids": [f.get("id") for f in dev_only],
         "fixed_ids": [f.get("id") for f in data.get("fixed") or []],
         "chapters": [{"id": c.get("id"), "status": c.get("status")} for c in data.get("chapters") or []],
         "top": [
-            {"id": f.get("id"), "severity": f.get("severity"), "title": f.get("title")}
-            for f in (data.get("findings") or [])[:8]
+            {
+                "id": f.get("id"),
+                "severity": f.get("severity"),
+                "title": f.get("title"),
+                "occurrence_count": f.get("occurrence_count"),
+            }
+            for f in scored[:8]
         ],
         "coverage_gaps": data.get("coverage_gaps") or [],
         "report_link": report_link,
@@ -166,7 +211,9 @@ def try_llm_digest(data: dict, report_link: str, markdown_path: pathlib.Path | N
     prompt = (
         "Write a <=300 word cover letter for a security assessment. "
         "Only cite finding IDs and chapter ids from the JSON. Do not invent findings, "
-        "CVEs, or chapters. Link to report_link. Return markdown only.\n\n"
+        "CVEs, or chapters. Report the exact scored severity totals from scored_counts "
+        "and list dev_only_ids / dev_only_counts separately rather than in headline counts. "
+        "Link to report_link. Return markdown only.\n\n"
         + json.dumps(summary)
     )
     try:
