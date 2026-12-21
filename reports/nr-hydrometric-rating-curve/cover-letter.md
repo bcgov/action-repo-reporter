@@ -2,14 +2,14 @@
 
 This digest summarizes the scripted security assessment for `bcgov/nr-hydrometric-rating-curve`. The source of truth is the compiled report at [security-assessment.md](security-assessment.md).
 
-Open findings: 18 (Critical 0, High 8, Medium 6, Low 4); confirmed-fixed / not-a-finding: 0. Chapters analyzed: 17; not_assessed: 0.
+Open findings: 9 (Critical 0, High 2, Medium 3, Low 4); dev-only excluded from score: 0; confirmed-fixed / not-a-finding: 0. Chapters analyzed: 17; not_assessed: 0.
 
-Highest-priority items (by severity order in findings.json):
-- AUTHZ-001 (High): Unprotected mutating Django view function: rctool_import
-- AUTHZ-002 (High): Unprotected mutating Django view function: rctool_develop_initialize
-- AUTHZ-003 (High): Unprotected mutating Django view function: rctool_develop_autofit
-- AUTHZ-004 (High): Unprotected mutating Django view function: rctool_export_initialize
-- AUTHZ-005 (High): Unprotected mutating Django view function: rctool_export_output
+Highest-priority scored items (by severity order in findings.json):
+- CICD-001 (High): Using variable interpolation `${{...}}` with `github` context data in a `run:` step could allow an attacker to inject their own code into the runner. This would
+- INFRA-002 (High): Root file system is not read-only
+- AUTHZ-001 (Medium) (5 occurrences): Unprotected mutating Django view function: rctool_import
+- INFRA-004 (Medium): Specific capabilities added
+- INJ-003 (Medium): Possibility of prototype polluting function detected. By adding or modifying attributes of an object prototype, it is possible to create attributes that exist o
 
 In-repo SAST evidence (workflows, config, or GitHub default setup): CodeQL, Trivy. A 403 reading GitHub alerts is a gap in alert contents, not proof that SAST is absent.
 

@@ -1,0 +1,466 @@
+{
+  "repository": "bcgov/quickstart-openshift",
+  "commit": "30a71952d897614c28bbf254f3c59d19ac18a624",
+  "components": [
+    {
+      "id": "frontend-web-server",
+      "name": "Frontend Web Server",
+      "type": "ingress",
+      "paths": [
+        "frontend/Caddyfile"
+      ],
+      "integrations": [
+        "backend"
+      ]
+    },
+    {
+      "id": "frontend",
+      "name": "Frontend App",
+      "type": "frontend",
+      "paths": [
+        "frontend"
+      ],
+      "integrations": [
+        "backend-api"
+      ]
+    },
+    {
+      "id": "backend",
+      "name": "BACKEND Service",
+      "type": "api",
+      "paths": [
+        "backend"
+      ],
+      "integrations": [
+        "auth-gateway",
+        "database"
+      ]
+    },
+    {
+      "id": "database",
+      "name": "Relational Database",
+      "type": "database",
+      "paths": [
+        "docker-compose.yml",
+        "migrations"
+      ],
+      "integrations": []
+    },
+    {
+      "id": "common",
+      "name": "Shared Common",
+      "type": "library",
+      "paths": [
+        "common"
+      ],
+      "integrations": []
+    }
+  ],
+  "architecture": {
+    "mermaid": "graph TD\n    subgraph Users[\"Users & Clients\"]\n        UserClient[\"End Users / Browsers\"]\n    end\n    subgraph Presentation[\"Edge & Presentation Layer\"]\n        node_frontend_web_server([\"Frontend Web Server\"])\n        node_frontend[\"Frontend App\"]\n    end\n    UserClient --> Presentation\n    subgraph Application[\"Application Services\"]\n        node_backend[\"BACKEND Service\"]\n    end\n    subgraph Storage[\"Data & Persistence\"]\n        node_database[(\"Relational Database\")]\n    end\n    subgraph Shared[\"Shared Libraries\"]\n        node_common[\"Shared Common\"]\n    end\n    node_frontend_web_server --> node_backend\n    node_backend -->|Persists to| node_database\n    node_frontend --> node_backend\n    node_backend -.->|Consumes| node_common",
+    "components": [
+      {
+        "id": "frontend-web-server",
+        "name": "Frontend Web Server",
+        "type": "ingress",
+        "paths": [
+          "frontend/Caddyfile"
+        ],
+        "integrations": [
+          "backend"
+        ]
+      },
+      {
+        "id": "frontend",
+        "name": "Frontend App",
+        "type": "frontend",
+        "paths": [
+          "frontend"
+        ],
+        "integrations": [
+          "backend-api"
+        ]
+      },
+      {
+        "id": "backend",
+        "name": "BACKEND Service",
+        "type": "api",
+        "paths": [
+          "backend"
+        ],
+        "integrations": [
+          "auth-gateway",
+          "database"
+        ]
+      },
+      {
+        "id": "database",
+        "name": "Relational Database",
+        "type": "database",
+        "paths": [
+          "docker-compose.yml",
+          "migrations"
+        ],
+        "integrations": []
+      },
+      {
+        "id": "common",
+        "name": "Shared Common",
+        "type": "library",
+        "paths": [
+          "common"
+        ],
+        "integrations": []
+      }
+    ]
+  },
+  "vex_summary": {
+    "total_dependency_findings": 0,
+    "reachable_findings": 0,
+    "unreachable_findings": 0,
+    "unassessed_findings": 0,
+    "reachable_packages": [],
+    "unreachable_packages": [],
+    "unassessed_packages": []
+  },
+  "attack_chains": [],
+  "findings": [
+    {
+      "id": "AUTHZ-001",
+      "domain": "AUTHZ",
+      "severity": "Medium",
+      "title": "Unprotected mutating endpoint in NestJS controller (Post)",
+      "evidence": [
+        {
+          "file": "backend/src/users/users.controller.ts",
+          "line": 24,
+          "snippet": "create(@Body() createUserDto: CreateUserDto) {"
+        }
+      ],
+      "impact": "No controller/method guard or APP_GUARD was detected by static inspection; verify whether authentication/authorization is enforced by middleware, gateway, or reverse proxy before treating as High.",
+      "recommendation": "Decorate the controller or method with `@UseGuards(JwtAuthGuard)` and appropriate role authorization decorators (or confirm upstream auth middleware).",
+      "source": "semantic-analyzer",
+      "rule_id": "authz.nestjs.unprotected-mutating-endpoint",
+      "authz_verification": "unverified",
+      "cwe": [
+        "CWE-284",
+        "CWE-862"
+      ],
+      "owasp": [
+        "A01 Broken Access Control"
+      ],
+      "occurrence_count": 1,
+      "component": "backend"
+    },
+    {
+      "id": "CONFIG-001",
+      "domain": "CONFIG",
+      "severity": "Medium",
+      "title": "Access-Control-Allow-Origin response header is set to \"*\". This will disable CORS Same Origin Policy restrictions.",
+      "evidence": [
+        {
+          "file": "backend/src/app.ts",
+          "line": 18,
+          "snippet": "app.enableCors()"
+        }
+      ],
+      "impact": "Access-Control-Allow-Origin response header is set to \"*\". This will disable CORS Same Origin Policy restrictions. CWE: CWE-183",
+      "recommendation": "Follow Semgrep rule guidance for typescript.nestjs.security.audit.nestjs-header-cors-any.nestjs-header-cors-any: https://owasp.org/Top10/A04_2021-Insecure_Design",
+      "source": "semgrep",
+      "rule_id": "typescript.nestjs.security.audit.nestjs-header-cors-any.nestjs-header-cors-any",
+      "cwe": [
+        "CWE-183"
+      ],
+      "occurrence_count": 1,
+      "component": "backend"
+    }
+  ],
+  "fixed": [],
+  "questions": [],
+  "coverage_gaps": [
+    "GitHub's own alert list was not read (dependabot: HTTP 403 or unavailable). Public scanner proxy used instead.",
+    "GitHub's own alert list was not read (code-scanning: HTTP 403 or unavailable). This is a coverage gap for alert contents, not proof that SAST is absent. In-repo SAST evidence: Sonar (workflow .github/workflows/analysis.yml:59); Sonar (workflow .github/workflows/analysis.yml:93); Trivy (workflow .github/workflows/analysis.yml:125); CodeQL (GitHub code scanning default setup (dynamic/github-code-scanning/codeql); not stored in the repository).",
+    "GitHub's own alert list was not read (secret-scanning: HTTP 403 or unavailable). Public scanner proxy used instead."
+  ],
+  "chapters": [
+    {
+      "id": "architecture",
+      "status": "analyzed",
+      "note": "Public clone layout reviewed via README.md, docker-compose.yml; monorepo/components inferred from manifests.",
+      "finding_ids": [],
+      "evidence": [
+        {
+          "file": "README.md",
+          "line": 1
+        },
+        {
+          "file": "docker-compose.yml",
+          "line": 1
+        }
+      ]
+    },
+    {
+      "id": "cicd",
+      "status": "analyzed",
+      "note": "Reviewed 10 GitHub workflow file(s) under .github/workflows; 0 supply-chain/workflow finding(s) from scanners.",
+      "finding_ids": [],
+      "evidence": [
+        {
+          "file": ".github/workflows/analysis.yml",
+          "line": 1
+        }
+      ]
+    },
+    {
+      "id": "zero-trust",
+      "status": "analyzed",
+      "note": "Mapped 2 Critical/High/Medium finding(s) to Verify Explicitly / Least Privilege / Assume Breach themes from scanner output.",
+      "finding_ids": [
+        "AUTHZ-001",
+        "CONFIG-001"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "authn",
+      "status": "analyzed",
+      "note": "Authentication file checks and scanner hits: 0 open, 0 confirmed-fixed (AUTH seeds when target is nr-fom).",
+      "finding_ids": [],
+      "evidence": [
+        {
+          "file": "README.md",
+          "line": 1
+        }
+      ]
+    },
+    {
+      "id": "authz",
+      "status": "analyzed",
+      "note": "Semantic authorization analysis reviewed controllers and endpoints; found 1 authorization/access control finding(s).",
+      "finding_ids": [
+        "AUTHZ-001"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "injection",
+      "status": "analyzed",
+      "note": "Semgrep 1.184.0 ran with 13 result(s). scanned 139 path(s). 0 injection-domain finding(s) promoted.",
+      "finding_ids": [],
+      "evidence": [
+        {
+          "file": "README.md",
+          "line": 1
+        }
+      ]
+    },
+    {
+      "id": "configuration",
+      "status": "analyzed",
+      "note": "Configuration findings from scanners: 1. Public manifests reviewed for CORS/debug/TLS defaults where cited.",
+      "finding_ids": [
+        "CONFIG-001"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "cryptography",
+      "status": "analyzed",
+      "note": "Cryptography file checks and scanner hits: 0 open, 0 confirmed-fixed.",
+      "finding_ids": [],
+      "evidence": [
+        {
+          "file": "README.md",
+          "line": 1
+        }
+      ]
+    },
+    {
+      "id": "secrets",
+      "status": "analyzed",
+      "note": "gitleaks gitleaks ran with 0 result(s). clean scan. 0 secret finding(s) promoted.",
+      "finding_ids": [],
+      "evidence": [
+        {
+          "file": "README.md",
+          "line": 1
+        }
+      ]
+    },
+    {
+      "id": "logging-data",
+      "status": "analyzed",
+      "note": "Logging/PII semantic and scanner hits: 0. Review checked client error logging and credential leaks.",
+      "finding_ids": [],
+      "evidence": [
+        {
+          "file": "README.md",
+          "line": 1
+        }
+      ]
+    },
+    {
+      "id": "code-scanning",
+      "status": "analyzed",
+      "note": "Semgrep 1.184.0 ran with 13 result(s). scanned 139 path(s). Public proxy for GitHub code-scanning until #96. GitHub's own alert list was not read (code-scanning: HTTP 403 or unavailable). This is a coverage gap for alert contents, not proof that SAST is absent. In-repo SAST evidence: Sonar (workflow .github/workflows/analysis.yml:59); Sonar (workflow .github/workflows/analysis.yml:93); Trivy (workflow .github/workflows/analysis.yml:125); CodeQL (GitHub code scanning default setup (dynamic/github-code-scanning/codeql); not stored in the repository).",
+      "finding_ids": [
+        "CONFIG-001"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "secret-scanning",
+      "status": "analyzed",
+      "note": "gitleaks gitleaks ran with 0 result(s). clean scan. Public proxy for GitHub secret-scanning until #96. GitHub's own alert list was not read (403/unavailable).",
+      "finding_ids": [],
+      "evidence": [
+        {
+          "file": "README.md",
+          "line": 1
+        }
+      ]
+    },
+    {
+      "id": "dependabot",
+      "status": "analyzed",
+      "note": "osv-scanner osv-scanner ran with 0 result(s). 0 advisory hit(s). Trivy 0.76.1 ran with 0 result(s). 0 vuln(s), 0 misconfig(s). Public proxy for Dependabot until #96. GitHub's own alert list was not read (403/unavailable).",
+      "finding_ids": [],
+      "evidence": [
+        {
+          "file": "README.md",
+          "line": 1
+        }
+      ]
+    },
+    {
+      "id": "dependencies",
+      "status": "analyzed",
+      "note": "osv-scanner osv-scanner ran with 0 result(s). 0 advisory hit(s). Trivy 0.76.1 ran with 0 result(s). 0 vuln(s), 0 misconfig(s). 0 open dependency finding(s) after dedupe (0 runtime, 0 development-only; development-only are listed but excluded from the main score).",
+      "finding_ids": [],
+      "evidence": [
+        {
+          "file": "README.md",
+          "line": 1
+        }
+      ]
+    },
+    {
+      "id": "containers-iac",
+      "status": "analyzed",
+      "note": "Trivy 0.76.1 ran with 0 result(s). 0 vuln(s), 0 misconfig(s). 0 IaC/container finding(s).",
+      "finding_ids": [],
+      "evidence": [
+        {
+          "file": "README.md",
+          "line": 1
+        }
+      ]
+    },
+    {
+      "id": "testing",
+      "status": "analyzed",
+      "note": "Found 11 test file(s) matching common unit/e2e patterns in the public clone.",
+      "finding_ids": [],
+      "evidence": [
+        {
+          "file": "backend/test/app.e2e-spec.ts",
+          "line": 1
+        },
+        {
+          "file": "backend/src/prisma.service.spec.ts",
+          "line": 1
+        },
+        {
+          "file": "backend/src/app.spec.ts",
+          "line": 1
+        }
+      ]
+    },
+    {
+      "id": "stack",
+      "status": "analyzed",
+      "note": "Stack from public manifests: engines=n/a; renovate=yes; 10 workflow file(s).",
+      "finding_ids": [],
+      "evidence": [
+        {
+          "file": "renovate.json",
+          "line": 1
+        }
+      ]
+    }
+  ],
+  "tools": {
+    "semgrep": {
+      "ok": true,
+      "version": "1.184.0",
+      "count": 13,
+      "detail": "scanned 139 path(s)"
+    },
+    "gitleaks": {
+      "ok": true,
+      "version": "gitleaks",
+      "count": 0,
+      "detail": "clean scan"
+    },
+    "osv-scanner": {
+      "ok": true,
+      "version": "osv-scanner",
+      "count": 0,
+      "detail": "0 advisory hit(s)"
+    },
+    "trivy": {
+      "ok": true,
+      "version": "0.76.1",
+      "count": 0,
+      "detail": "0 vuln(s), 0 misconfig(s)"
+    },
+    "dependabot": {
+      "ok": false,
+      "version": "unknown",
+      "count": 0,
+      "detail": "WARN: dependabot unavailable: gh: Resource not accessible by integration (HTTP 403)"
+    },
+    "code-scanning": {
+      "ok": false,
+      "version": "unknown",
+      "count": 0,
+      "detail": "WARN: code-scanning unavailable: gh: Resource not accessible by integration (HTTP 403)"
+    },
+    "secret-scanning": {
+      "ok": false,
+      "version": "unknown",
+      "count": 0,
+      "detail": "WARN: secret-scanning-raw unavailable: gh: Resource not accessible by integration (HTTP 403)"
+    }
+  },
+  "sast_evidence": [
+    {
+      "tool": "Sonar",
+      "kind": "workflow",
+      "snippet": "sonar_token: [redacted] secrets.sonar_token_backend }}",
+      "file": ".github/workflows/analysis.yml",
+      "line": 59
+    },
+    {
+      "tool": "Sonar",
+      "kind": "workflow",
+      "snippet": "sonar_token: [redacted] secrets.sonar_token_frontend }}",
+      "file": ".github/workflows/analysis.yml",
+      "line": 93
+    },
+    {
+      "tool": "Trivy",
+      "kind": "workflow",
+      "snippet": "uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0",
+      "file": ".github/workflows/analysis.yml",
+      "line": 125
+    },
+    {
+      "tool": "CodeQL",
+      "kind": "default-setup",
+      "snippet": "dynamic/github-code-scanning/codeql",
+      "detail": "GitHub code scanning default setup (dynamic/github-code-scanning/codeql); not stored in the repository"
+    }
+  ],
+  "generator": "scripts/compile-findings.py"
+}

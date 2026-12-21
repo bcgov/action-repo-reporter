@@ -1,6 +1,6 @@
 {
   "repository": "bcgov/nr-hydrometric-rating-curve",
-  "commit": "f619776dda7315d71d94ca64760df4938e8839f5",
+  "commit": "41fbb470cd873d3fc60de1622bd613163f056355",
   "components": [
     {
       "id": "frontend-ingress",
@@ -86,126 +86,6 @@
   "attack_chains": [],
   "findings": [
     {
-      "id": "AUTHZ-001",
-      "domain": "AUTHZ",
-      "severity": "High",
-      "title": "Unprotected mutating Django view function: rctool_import",
-      "evidence": [
-        {
-          "file": "frontend/rctool/views.py",
-          "line": 85,
-          "snippet": "def rctool_import(request, tour_request_id=0):"
-        }
-      ],
-      "impact": "View executes database mutations without enforcing user authentication or permission checks, exposing endpoints to unauthenticated callers.",
-      "recommendation": "Decorate the view with `@login_required` or apply DRF permission classes requiring authentication.",
-      "source": "semantic-analyzer",
-      "cwe": [
-        "CWE-284",
-        "CWE-862"
-      ],
-      "owasp": [
-        "A01 Broken Access Control"
-      ],
-      "component": "frontend-app"
-    },
-    {
-      "id": "AUTHZ-002",
-      "domain": "AUTHZ",
-      "severity": "High",
-      "title": "Unprotected mutating Django view function: rctool_develop_initialize",
-      "evidence": [
-        {
-          "file": "frontend/rctool/views.py",
-          "line": 381,
-          "snippet": "def rctool_develop_initialize(request):"
-        }
-      ],
-      "impact": "View executes database mutations without enforcing user authentication or permission checks, exposing endpoints to unauthenticated callers.",
-      "recommendation": "Decorate the view with `@login_required` or apply DRF permission classes requiring authentication.",
-      "source": "semantic-analyzer",
-      "cwe": [
-        "CWE-284",
-        "CWE-862"
-      ],
-      "owasp": [
-        "A01 Broken Access Control"
-      ],
-      "component": "frontend-app"
-    },
-    {
-      "id": "AUTHZ-003",
-      "domain": "AUTHZ",
-      "severity": "High",
-      "title": "Unprotected mutating Django view function: rctool_develop_autofit",
-      "evidence": [
-        {
-          "file": "frontend/rctool/views.py",
-          "line": 576,
-          "snippet": "def rctool_develop_autofit(request):"
-        }
-      ],
-      "impact": "View executes database mutations without enforcing user authentication or permission checks, exposing endpoints to unauthenticated callers.",
-      "recommendation": "Decorate the view with `@login_required` or apply DRF permission classes requiring authentication.",
-      "source": "semantic-analyzer",
-      "cwe": [
-        "CWE-284",
-        "CWE-862"
-      ],
-      "owasp": [
-        "A01 Broken Access Control"
-      ],
-      "component": "frontend-app"
-    },
-    {
-      "id": "AUTHZ-004",
-      "domain": "AUTHZ",
-      "severity": "High",
-      "title": "Unprotected mutating Django view function: rctool_export_initialize",
-      "evidence": [
-        {
-          "file": "frontend/rctool/views.py",
-          "line": 674,
-          "snippet": "def rctool_export_initialize(request):"
-        }
-      ],
-      "impact": "View executes database mutations without enforcing user authentication or permission checks, exposing endpoints to unauthenticated callers.",
-      "recommendation": "Decorate the view with `@login_required` or apply DRF permission classes requiring authentication.",
-      "source": "semantic-analyzer",
-      "cwe": [
-        "CWE-284",
-        "CWE-862"
-      ],
-      "owasp": [
-        "A01 Broken Access Control"
-      ],
-      "component": "frontend-app"
-    },
-    {
-      "id": "AUTHZ-005",
-      "domain": "AUTHZ",
-      "severity": "High",
-      "title": "Unprotected mutating Django view function: rctool_export_output",
-      "evidence": [
-        {
-          "file": "frontend/rctool/views.py",
-          "line": 904,
-          "snippet": "def rctool_export_output(request):"
-        }
-      ],
-      "impact": "View executes database mutations without enforcing user authentication or permission checks, exposing endpoints to unauthenticated callers.",
-      "recommendation": "Decorate the view with `@login_required` or apply DRF permission classes requiring authentication.",
-      "source": "semantic-analyzer",
-      "cwe": [
-        "CWE-284",
-        "CWE-862"
-      ],
-      "owasp": [
-        "A01 Broken Access Control"
-      ],
-      "component": "frontend-app"
-    },
-    {
       "id": "CICD-001",
       "domain": "CICD",
       "severity": "High",
@@ -220,12 +100,14 @@
       "impact": "Using variable interpolation `${{...}}` with `github` context data in a `run:` step could allow an attacker to inject their own code into the runner. This would allow them to steal secrets and code. `github` context data can have arbitrary  CWE: CWE-78 OWASP: A03 Injection",
       "recommendation": "Follow Semgrep rule guidance for yaml.github-actions.security.run-shell-injection.run-shell-injection: https://docs.github.com/en/actions/learn-github-actions/security-hardening-for-github-actions#understanding-the-risk-of-script-injections",
       "source": "semgrep",
+      "rule_id": "yaml.github-actions.security.run-shell-injection.run-shell-injection",
       "cwe": [
         "CWE-78"
       ],
       "owasp": [
         "A03 Injection"
       ],
+      "occurrence_count": 1,
       "component": "root"
     },
     {
@@ -243,36 +125,62 @@
       "impact": "Container 'nr-hydrometric-rating-curve-frontend' of Deployment 'nr-hydrometric-rating-curve-frontend' should set 'securityContext.readOnlyRootFilesystem' to true",
       "recommendation": "Change 'containers[].securityContext.readOnlyRootFilesystem' to 'true'.",
       "source": "trivy",
+      "rule_id": "KSV-0014",
       "cwe": [
         "CWE-16"
       ],
       "owasp": [
         "A05 Security Misconfiguration"
       ],
+      "occurrence_count": 1,
       "component": "root"
     },
     {
-      "id": "INFRA-006",
-      "domain": "INFRA",
-      "severity": "High",
-      "title": "Root file system is not read-only",
+      "id": "AUTHZ-001",
+      "domain": "AUTHZ",
+      "severity": "Medium",
+      "title": "Unprotected mutating Django view function: rctool_import",
       "evidence": [
         {
-          "file": "charts/app/templates/rctool/templates/deployment.yaml",
-          "line": 38,
-          "snippet": "{{- end }}"
+          "file": "frontend/rctool/views.py",
+          "line": 85,
+          "snippet": "def rctool_import(request, tour_request_id=0):"
+        },
+        {
+          "file": "frontend/rctool/views.py",
+          "line": 381,
+          "snippet": "def rctool_develop_initialize(request):"
+        },
+        {
+          "file": "frontend/rctool/views.py",
+          "line": 576,
+          "snippet": "def rctool_develop_autofit(request):"
+        },
+        {
+          "file": "frontend/rctool/views.py",
+          "line": 674,
+          "snippet": "def rctool_export_initialize(request):"
+        },
+        {
+          "file": "frontend/rctool/views.py",
+          "line": 904,
+          "snippet": "def rctool_export_output(request):"
         }
       ],
-      "impact": "Container 'nr-hydrometric-rating-curve-rctool' of Deployment 'nr-hydrometric-rating-curve-rctool' should set 'securityContext.readOnlyRootFilesystem' to true",
-      "recommendation": "Change 'containers[].securityContext.readOnlyRootFilesystem' to 'true'.",
-      "source": "trivy",
+      "impact": "No per-view decorator or recognized global login middleware was detected by static inspection; verify whether authentication is enforced via custom middleware, URL wrappers, or upstream proxy before treating as High.",
+      "recommendation": "Decorate the view with `@login_required` or apply DRF permission classes requiring authentication, or confirm upstream auth middleware.",
+      "source": "semantic-analyzer",
+      "rule_id": "authz.django.unprotected-mutating-view",
+      "authz_verification": "unverified",
       "cwe": [
-        "CWE-16"
+        "CWE-284",
+        "CWE-862"
       ],
       "owasp": [
-        "A05 Security Misconfiguration"
+        "A01 Broken Access Control"
       ],
-      "component": "root"
+      "occurrence_count": 5,
+      "component": "frontend-app"
     },
     {
       "id": "INFRA-004",
@@ -289,108 +197,18 @@
       "impact": "Container 'nr-hydrometric-rating-curve-frontend' of Deployment 'nr-hydrometric-rating-curve-frontend' should not set 'securityContext.capabilities.add'",
       "recommendation": "Do not set spec.containers[*].securityContext.capabilities.add and spec.initContainers[*].securityContext.capabilities.add.",
       "source": "trivy",
+      "rule_id": "KSV-0022",
       "cwe": [
         "CWE-16"
       ],
       "owasp": [
         "A05 Security Misconfiguration"
       ],
+      "occurrence_count": 1,
       "component": "root"
-    },
-    {
-      "id": "INFRA-008",
-      "domain": "INFRA",
-      "severity": "Medium",
-      "title": "Specific capabilities added",
-      "evidence": [
-        {
-          "file": "charts/app/templates/rctool/templates/deployment.yaml",
-          "line": 38,
-          "snippet": "{{- end }}"
-        }
-      ],
-      "impact": "Container 'nr-hydrometric-rating-curve-rctool' of Deployment 'nr-hydrometric-rating-curve-rctool' should not set 'securityContext.capabilities.add'",
-      "recommendation": "Do not set spec.containers[*].securityContext.capabilities.add and spec.initContainers[*].securityContext.capabilities.add.",
-      "source": "trivy",
-      "cwe": [
-        "CWE-16"
-      ],
-      "owasp": [
-        "A05 Security Misconfiguration"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "INJ-001",
-      "domain": "INJ",
-      "severity": "Medium",
-      "title": "Manually-created forms in django templates should specify a csrf_token to prevent CSRF attacks.",
-      "evidence": [
-        {
-          "file": "frontend/rctool/templates/rctool/rctool/develop/rctool_develop.html",
-          "line": 165,
-          "snippet": "[redacted: possible credential]"
-        }
-      ],
-      "impact": "Manually-created forms in django templates should specify a csrf_token to prevent CSRF attacks. CWE: CWE-352 OWASP: A01 Broken Access Control",
-      "recommendation": "Follow Semgrep rule guidance for python.django.security.django-no-csrf-token.django-no-csrf-token: https://docs.djangoproject.com/en/4.2/howto/csrf/",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-352"
-      ],
-      "owasp": [
-        "A01 Broken Access Control"
-      ],
-      "component": "frontend-app"
-    },
-    {
-      "id": "INJ-002",
-      "domain": "INJ",
-      "severity": "Medium",
-      "title": "Detected direct use of jinja2. If not done properly, this may bypass HTML escaping which opens up the application to cross-site scripting (XSS) vulnerabilities.",
-      "evidence": [
-        {
-          "file": "frontend/rctool/utils.py",
-          "line": 22,
-          "snippet": "html  = template.render(context_dict)"
-        }
-      ],
-      "impact": "Detected direct use of jinja2. If not done properly, this may bypass HTML escaping which opens up the application to cross-site scripting (XSS) vulnerabilities. Prefer using the Flask method 'render_template()' and templates with a '.html'  CWE: CWE-79 OWASP: A03 Injection",
-      "recommendation": "Follow Semgrep rule guidance for python.flask.security.xss.audit.direct-use-of-jinja2.direct-use-of-jinja2: https://jinja.palletsprojects.com/en/2.11.x/api/#basics",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-79"
-      ],
-      "owasp": [
-        "A03 Injection"
-      ],
-      "component": "frontend-app"
     },
     {
       "id": "INJ-003",
-      "domain": "INJ",
-      "severity": "Medium",
-      "title": "Detected direct use of jinja2. If not done properly, this may bypass HTML escaping which opens up the application to cross-site scripting (XSS) vulnerabilities.",
-      "evidence": [
-        {
-          "file": "frontend/rctool/views.py",
-          "line": 1152,
-          "snippet": "html = template.render(context)"
-        }
-      ],
-      "impact": "Detected direct use of jinja2. If not done properly, this may bypass HTML escaping which opens up the application to cross-site scripting (XSS) vulnerabilities. Prefer using the Flask method 'render_template()' and templates with a '.html'  CWE: CWE-79 OWASP: A03 Injection",
-      "recommendation": "Follow Semgrep rule guidance for python.flask.security.xss.audit.direct-use-of-jinja2.direct-use-of-jinja2: https://jinja.palletsprojects.com/en/2.11.x/api/#basics",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-79"
-      ],
-      "owasp": [
-        "A03 Injection"
-      ],
-      "component": "frontend-app"
-    },
-    {
-      "id": "INJ-004",
       "domain": "INJ",
       "severity": "Medium",
       "title": "Possibility of prototype polluting function detected. By adding or modifying attributes of an object prototype, it is possible to create attributes that exist o",
@@ -404,9 +222,38 @@
       "impact": "Possibility of prototype polluting function detected. By adding or modifying attributes of an object prototype, it is possible to create attributes that exist on every object, or replace critical attributes with malicious ones. This can be  CWE: CWE-915",
       "recommendation": "Follow Semgrep rule guidance for javascript.lang.security.audit.prototype-pollution.prototype-pollution-loop.prototype-pollution-loop: https://github.com/HoLyVieR/prototype-pollution-nsec18/blob/master/paper/JavaScript_prototype_pollution_attack_in_NodeJS.pdf",
       "source": "semgrep",
+      "rule_id": "javascript.lang.security.audit.prototype-pollution.prototype-pollution-loop.prototype-pollution-loop",
       "cwe": [
         "CWE-915"
       ],
+      "occurrence_count": 1,
+      "component": "frontend-app"
+    },
+    {
+      "id": "CONFIG-001",
+      "domain": "CONFIG",
+      "severity": "Low",
+      "title": "Manually-created forms in django templates should specify a csrf_token to prevent CSRF attacks.",
+      "evidence": [
+        {
+          "file": "frontend/rctool/templates/rctool/rctool/develop/rctool_develop.html",
+          "line": 165,
+          "snippet": "[redacted: possible credential]"
+        }
+      ],
+      "impact": "Manually-created forms in django templates should specify a csrf_token to prevent CSRF attacks. CWE: CWE-352 OWASP: A01 Broken Access Control",
+      "recommendation": "Follow Semgrep rule guidance for python.django.security.django-no-csrf-token.django-no-csrf-token: https://docs.djangoproject.com/en/4.2/howto/csrf/",
+      "source": "semgrep",
+      "rule_id": "python.django.security.django-no-csrf-token.django-no-csrf-token",
+      "raw_severity": "Medium",
+      "severity_context": "Generic template CSRF rule; capped at Low pending confirmation of Django form/middleware context.",
+      "cwe": [
+        "CWE-352"
+      ],
+      "owasp": [
+        "A01 Broken Access Control"
+      ],
+      "occurrence_count": 1,
       "component": "frontend-app"
     },
     {
@@ -424,12 +271,14 @@
       "impact": "Container 'nr-hydrometric-rating-curve-frontend' of Deployment 'nr-hydrometric-rating-curve-frontend' should set 'resources.limits.cpu'",
       "recommendation": "Set a limit value under 'containers[].resources.limits.cpu'.",
       "source": "trivy",
+      "rule_id": "KSV-0011",
       "cwe": [
         "CWE-16"
       ],
       "owasp": [
         "A05 Security Misconfiguration"
       ],
+      "occurrence_count": 1,
       "component": "root"
     },
     {
@@ -447,59 +296,47 @@
       "impact": "Container 'nr-hydrometric-rating-curve-frontend' of Deployment 'nr-hydrometric-rating-curve-frontend' should set 'resources.limits.memory'",
       "recommendation": "Set a limit value under 'containers[].resources.limits.memory'.",
       "source": "trivy",
+      "rule_id": "KSV-0018",
       "cwe": [
         "CWE-16"
       ],
       "owasp": [
         "A05 Security Misconfiguration"
       ],
+      "occurrence_count": 1,
       "component": "root"
     },
     {
-      "id": "INFRA-005",
-      "domain": "INFRA",
+      "id": "INJ-001",
+      "domain": "INJ",
       "severity": "Low",
-      "title": "CPU not limited",
+      "title": "Detected direct use of jinja2. If not done properly, this may bypass HTML escaping which opens up the application to cross-site scripting (XSS) vulnerabilities.",
       "evidence": [
         {
-          "file": "charts/app/templates/rctool/templates/deployment.yaml",
-          "line": 38,
-          "snippet": "{{- end }}"
-        }
-      ],
-      "impact": "Container 'nr-hydrometric-rating-curve-rctool' of Deployment 'nr-hydrometric-rating-curve-rctool' should set 'resources.limits.cpu'",
-      "recommendation": "Set a limit value under 'containers[].resources.limits.cpu'.",
-      "source": "trivy",
-      "cwe": [
-        "CWE-16"
-      ],
-      "owasp": [
-        "A05 Security Misconfiguration"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "INFRA-007",
-      "domain": "INFRA",
-      "severity": "Low",
-      "title": "Memory not limited",
-      "evidence": [
+          "file": "frontend/rctool/utils.py",
+          "line": 22,
+          "snippet": "html  = template.render(context_dict)"
+        },
         {
-          "file": "charts/app/templates/rctool/templates/deployment.yaml",
-          "line": 38,
-          "snippet": "{{- end }}"
+          "file": "frontend/rctool/views.py",
+          "line": 1152,
+          "snippet": "html = template.render(context)"
         }
       ],
-      "impact": "Container 'nr-hydrometric-rating-curve-rctool' of Deployment 'nr-hydrometric-rating-curve-rctool' should set 'resources.limits.memory'",
-      "recommendation": "Set a limit value under 'containers[].resources.limits.memory'.",
-      "source": "trivy",
+      "impact": "Detected direct use of jinja2. If not done properly, this may bypass HTML escaping which opens up the application to cross-site scripting (XSS) vulnerabilities. Prefer using the Flask method 'render_template()' and templates with a '.html'  CWE: CWE-79 OWASP: A03 Injection",
+      "recommendation": "Follow Semgrep rule guidance for python.flask.security.xss.audit.direct-use-of-jinja2.direct-use-of-jinja2: https://jinja.palletsprojects.com/en/2.11.x/api/#basics",
+      "source": "semgrep",
+      "rule_id": "python.flask.security.xss.audit.direct-use-of-jinja2.direct-use-of-jinja2",
+      "raw_severity": "Medium",
+      "severity_context": "Generic jinja2 usage audit rule; capped at Low pending autoescape/input review.",
       "cwe": [
-        "CWE-16"
+        "CWE-79"
       ],
       "owasp": [
-        "A05 Security Misconfiguration"
+        "A03 Injection"
       ],
-      "component": "root"
+      "occurrence_count": 2,
+      "component": "frontend-app"
     }
   ],
   "fixed": [],
@@ -525,7 +362,7 @@
     {
       "id": "cicd",
       "status": "analyzed",
-      "note": "Reviewed 10 GitHub workflow file(s) under .github/workflows; 1 supply-chain/workflow finding(s) from scanners.",
+      "note": "Reviewed 9 GitHub workflow file(s) under .github/workflows; 1 supply-chain/workflow finding(s) from scanners.",
       "finding_ids": [
         "CICD-001"
       ],
@@ -534,16 +371,12 @@
     {
       "id": "zero-trust",
       "status": "analyzed",
-      "note": "Mapped 8 Critical/High/Medium finding(s) to Verify Explicitly / Least Privilege / Assume Breach themes from scanner output.",
+      "note": "Mapped 4 Critical/High/Medium finding(s) to Verify Explicitly / Least Privilege / Assume Breach themes from scanner output.",
       "finding_ids": [
-        "AUTHZ-001",
-        "AUTHZ-002",
-        "AUTHZ-003",
-        "AUTHZ-004",
-        "AUTHZ-005",
         "CICD-001",
         "INFRA-002",
-        "INFRA-006"
+        "AUTHZ-001",
+        "INFRA-004"
       ],
       "evidence": []
     },
@@ -562,39 +395,30 @@
     {
       "id": "authz",
       "status": "analyzed",
-      "note": "Semantic authorization analysis reviewed controllers and endpoints; found 5 authorization/access control finding(s).",
+      "note": "Semantic authorization analysis reviewed controllers and endpoints; found 1 authorization/access control finding(s).",
       "finding_ids": [
-        "AUTHZ-001",
-        "AUTHZ-002",
-        "AUTHZ-003",
-        "AUTHZ-004",
-        "AUTHZ-005"
+        "AUTHZ-001"
       ],
       "evidence": []
     },
     {
       "id": "injection",
       "status": "analyzed",
-      "note": "Semgrep 1.184.0 ran with 17 result(s). scanned 125 path(s). 4 injection-domain finding(s) promoted.",
+      "note": "Semgrep 1.184.0 ran with 16 result(s). scanned 124 path(s). 2 injection-domain finding(s) promoted.",
       "finding_ids": [
-        "INJ-001",
-        "INJ-002",
         "INJ-003",
-        "INJ-004"
+        "INJ-001"
       ],
       "evidence": []
     },
     {
       "id": "configuration",
       "status": "analyzed",
-      "note": "Configuration findings from scanners: 0. Public manifests reviewed for CORS/debug/TLS defaults where cited.",
-      "finding_ids": [],
-      "evidence": [
-        {
-          "file": "README.md",
-          "line": 1
-        }
-      ]
+      "note": "Configuration findings from scanners: 1. Public manifests reviewed for CORS/debug/TLS defaults where cited.",
+      "finding_ids": [
+        "CONFIG-001"
+      ],
+      "evidence": []
     },
     {
       "id": "cryptography",
@@ -635,21 +459,16 @@
     {
       "id": "code-scanning",
       "status": "analyzed",
-      "note": "Semgrep 1.184.0 ran with 17 result(s). scanned 125 path(s). Public proxy for GitHub code-scanning until #96. GitHub's own alert list was not read (code-scanning: HTTP 403 or unavailable). This is a coverage gap for alert contents, not proof that SAST is absent. In-repo SAST evidence: Trivy (workflow .github/workflows/analysis.yml:32); CodeQL (GitHub code scanning default setup (dynamic/github-code-scanning/codeql); not stored in the repository).",
+      "note": "Semgrep 1.184.0 ran with 16 result(s). scanned 124 path(s). Public proxy for GitHub code-scanning until #96. GitHub's own alert list was not read (code-scanning: HTTP 403 or unavailable). This is a coverage gap for alert contents, not proof that SAST is absent. In-repo SAST evidence: Trivy (workflow .github/workflows/analysis.yml:32); CodeQL (GitHub code scanning default setup (dynamic/github-code-scanning/codeql); not stored in the repository).",
       "finding_ids": [
         "CICD-001",
         "INFRA-002",
-        "INFRA-006",
         "INFRA-004",
-        "INFRA-008",
-        "INJ-001",
-        "INJ-002",
         "INJ-003",
-        "INJ-004",
+        "CONFIG-001",
         "INFRA-001",
         "INFRA-003",
-        "INFRA-005",
-        "INFRA-007"
+        "INJ-001"
       ],
       "evidence": []
     },
@@ -668,7 +487,7 @@
     {
       "id": "dependabot",
       "status": "analyzed",
-      "note": "osv-scanner osv-scanner ran with 0 result(s). 0 advisory hit(s). Trivy 0.76.1 ran with 8 result(s). 0 vuln(s), 8 misconfig(s). Public proxy for Dependabot until #96. GitHub's own alert list was not read (403/unavailable).",
+      "note": "osv-scanner osv-scanner ran with 0 result(s). 0 advisory hit(s). Trivy 0.76.1 ran with 4 result(s). 0 vuln(s), 4 misconfig(s). Public proxy for Dependabot until #96. GitHub's own alert list was not read (403/unavailable).",
       "finding_ids": [],
       "evidence": [
         {
@@ -680,7 +499,7 @@
     {
       "id": "dependencies",
       "status": "analyzed",
-      "note": "osv-scanner osv-scanner ran with 0 result(s). 0 advisory hit(s). Trivy 0.76.1 ran with 8 result(s). 0 vuln(s), 8 misconfig(s). 0 open dependency finding(s) after dedupe (0 runtime, 0 development-only; development-only are listed but excluded from the main score).",
+      "note": "osv-scanner osv-scanner ran with 0 result(s). 0 advisory hit(s). Trivy 0.76.1 ran with 4 result(s). 0 vuln(s), 4 misconfig(s). 0 open dependency finding(s) after dedupe (0 runtime, 0 development-only; development-only are listed but excluded from the main score).",
       "finding_ids": [],
       "evidence": [
         {
@@ -692,16 +511,12 @@
     {
       "id": "containers-iac",
       "status": "analyzed",
-      "note": "Trivy 0.76.1 ran with 8 result(s). 0 vuln(s), 8 misconfig(s). 8 IaC/container finding(s).",
+      "note": "Trivy 0.76.1 ran with 4 result(s). 0 vuln(s), 4 misconfig(s). 4 IaC/container finding(s).",
       "finding_ids": [
         "INFRA-002",
-        "INFRA-006",
         "INFRA-004",
-        "INFRA-008",
         "INFRA-001",
-        "INFRA-003",
-        "INFRA-005",
-        "INFRA-007"
+        "INFRA-003"
       ],
       "evidence": []
     },
@@ -728,7 +543,7 @@
     {
       "id": "stack",
       "status": "analyzed",
-      "note": "Stack from public manifests: engines=n/a; renovate=yes; 10 workflow file(s).",
+      "note": "Stack from public manifests: engines=n/a; renovate=yes; 9 workflow file(s).",
       "finding_ids": [],
       "evidence": [
         {
@@ -742,8 +557,8 @@
     "semgrep": {
       "ok": true,
       "version": "1.184.0",
-      "count": 17,
-      "detail": "scanned 125 path(s)"
+      "count": 16,
+      "detail": "scanned 124 path(s)"
     },
     "gitleaks": {
       "ok": true,
@@ -760,8 +575,8 @@
     "trivy": {
       "ok": true,
       "version": "0.76.1",
-      "count": 8,
-      "detail": "0 vuln(s), 8 misconfig(s)"
+      "count": 4,
+      "detail": "0 vuln(s), 4 misconfig(s)"
     },
     "dependabot": {
       "ok": false,
