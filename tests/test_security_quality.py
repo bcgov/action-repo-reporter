@@ -1410,9 +1410,13 @@ class NoiseFiltersAndScoringTests(unittest.TestCase):
         self.assertEqual(5, score_mod.compute_risk_score({"Critical": 0, "High": 0, "Medium": 0, "Low": 25}))
         self.assertEqual(5, score_mod.compute_risk_score({"Critical": 0, "High": 0, "Medium": 0, "Low": 100}))
 
-        # Typical well-maintained repo (e.g. nr-fom post-filtering): 0 C, 0 H, 3 M, 5 L -> 0 + 0 + 6 + 1 = 7
+        # Typical well-maintained repo (e.g. nr-fom post-filtering): 0 C, 0 H, 3 M, 5 L -> risk=7, score=93
         nr_fom_score = score_mod.compute_risk_score({"Critical": 0, "High": 0, "Medium": 3, "Low": 5})
         self.assertTrue(0 <= nr_fom_score <= 15)
+        self.assertEqual(100, score_mod.compute_score({"Critical": 0, "High": 0, "Medium": 0, "Low": 0}))
+        self.assertEqual(93, score_mod.compute_score({"Critical": 0, "High": 0, "Medium": 3, "Low": 5}))
+        self.assertEqual(96, score_mod.compute_score({"Critical": 0, "High": 0, "Medium": 2, "Low": 0}))
+        self.assertEqual(0, score_mod.compute_score({"Critical": 4, "High": 0, "Medium": 0, "Low": 0}))
 
     def test_backtick_template_logging_and_test_exclusion(self):
         spec = importlib.util.spec_from_file_location("sem", ROOT / "scripts/analyze-semantic-domains.py")
@@ -1967,8 +1971,9 @@ class RuntimeDevDependencySplitTests(unittest.TestCase):
                              + scored["dev_dependency_counts"]["Medium"] + scored["dev_dependency_counts"]["Critical"])
             self.assertEqual(2, scored["accepted"])
             self.assertEqual(1, scored["accepted_for_score"])
-            # Main score is one High (8), not two Highs (16)
-            self.assertEqual(8, scored["score"])
+            # Main score is 92 (100 - 8 for one High), not 84 (100 - 16 for two Highs)
+            self.assertEqual(92, scored["score"])
+            self.assertEqual(8, scored["risk_score"])
 
             md = rr.render(data)
             self.assertIn("development-only", md)
@@ -2476,7 +2481,8 @@ class WithdrawnFixedAdvisoryTests(unittest.TestCase):
             finally:
                 sys.argv = old
             score = json.loads(out.read_text())
-            self.assertEqual(0, score["score"])
+            self.assertEqual(100, score["score"])
+            self.assertEqual(0, score["risk_score"])
             self.assertEqual([], score["rejected"])
             self.assertEqual([fixed[0]["id"]], score["fixed_accepted"])
 

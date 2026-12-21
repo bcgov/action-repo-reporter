@@ -14,11 +14,11 @@ Reports land in this repo under `reports/<repo>/` via a single pull request.
 | Output | Path |
 |---|---|
 | Findings (JSON) | `reports/<repo>/findings.json` |
-| Bounded risk score | `reports/<repo>/score.json` (`0–100`, diminishing returns on Medium/Low) |
+| Bounded security score | `reports/<repo>/score.json` (`100` = spotless, `0` = max risk; diminishing returns on Medium/Low) |
 | Human report | `reports/<repo>/security-assessment.md` |
 | Draft triage (optional) | `reports/<repo>/triage.md` and `triage.json` (non-authoritative draft only) |
 
-**How to read severity:** Critical / High / Medium / Low. Scores use a bounded 0–100 scale (`min(100, 25*C + min(40, 8*H) + min(15, round(4*ln(1+M))) + min(5, round(0.2*L)))`) so a few minor items do not inflate well-maintained repos into 100s — always read the findings table.
+**How to read severity:** Critical / High / Medium / Low. Scores use a bounded 0–100 scale where **100 is spotless and 0 is max risk** (`max(0, 100 - min(100, 25*C + min(40, 8*H) + min(15, round(4*ln(1+M))) + min(5, round(0.2*L))))`) so a few minor items do not tank well-maintained repos — `risk_score` (`100 - score`) is also recorded in `score.json`, and you should always read the findings table.
 
 **Why scanners sometimes look empty**
 

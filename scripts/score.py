@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate findings.json (cite-or-ask) and compute bounded risk score: 0 (spotless) to 100 (max risk).
+"""Validate findings.json (cite-or-ask) and compute bounded security score: 100 (spotless) to 0 (max risk).
 Findings whose file:line citations don't exist in the repo are rejected (moved to `rejected`).
 Development-only dependency findings stay listed but are excluded from the main score.
 --require IDs pass if present as an accepted open finding OR in `fixed`/`resolved` with a valid cite."""
@@ -20,6 +20,11 @@ def compute_risk_score(counts: dict[str, int]) -> int:
     low_pts = min(5, round(l * 0.2)) if l > 0 else 0
 
     return min(100, crit_pts + high_pts + med_pts + low_pts)
+
+
+def compute_score(counts: dict[str, int]) -> int:
+    """Calculate bounded security score (100 = spotless, 0 = max risk)."""
+    return max(0, 100 - compute_risk_score(counts))
 
 def valid(ev, root):
     """Cite must be a relative path that resolves (symlinks included) inside repo-dir."""
@@ -71,13 +76,15 @@ def main():
     dev_only = [f for f in ok if f.get("dependency_scope") == "development"]
     counts = {s: sum(f["severity"] == s for f in scored) for s in ("Critical", "High", "Medium", "Low")}
     dev_counts = {s: sum(f["severity"] == s for f in dev_only) for s in ("Critical", "High", "Medium", "Low")}
-    score = compute_risk_score(counts)
+    risk_score = compute_risk_score(counts)
+    score = compute_score(counts)
     satisfied = {f.get("id") for f in ok} | {e.get("id") for e in fixed_ok_list}
     missing = [r for r in o.require if r not in satisfied]
     m_cnt = counts.get("Medium", 0)
     l_cnt = counts.get("Low", 0)
     res = {
         "score": score,
+        "risk_score": risk_score,
         "counts": counts,
         "breakdown": {
             "Critical": 25 * counts.get("Critical", 0),
