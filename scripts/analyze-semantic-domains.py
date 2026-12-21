@@ -405,8 +405,8 @@ def _express_parent_guarded_files(
                 # Global middleware applies only to the same receiver (`app` vs `router`),
                 # and only when mounted without a path prefix or on `/`.
                 first_is_nonroot_path = (
-                    parts[0].startswith(("'", '"'))
-                    and parts[0].strip("'\"") not in ("", "/")
+                    parts[0].startswith(("'", '"', "`"))
+                    and parts[0].strip("'\"`") not in ("", "/")
                 )
                 if seen_auth and not first_is_nonroot_path:
                     global_auth_by_recv[recv] = True
@@ -562,18 +562,88 @@ def _django_global_protections(
         r"AuthRequiredMiddleware|KeycloakMiddleware|OIDCAuthentication",
         re.I,
     )
-    url_wrap_re = re.compile(r"login_required\s*\(\s*((?:[A-Za-z_]\w*\.)*[A-Za-z_]\w*)(?:\s*\.as_view\s*\(|\s*[,)])")
-    url_bare_re = re.compile(r"\b(?:re_)?path\s*\([^,]+,\s*((?:[A-Za-z_]\w*\.)*[A-Za-z_]\w*)(?:\s*\.as_view\s*\(|\s*[,)])")
-
-    def _split_view_ref(expr: str, import_map: dict[str, str]) -> tuple[str, str]:
+    def _split_view_ref(expr: str, import_map: dict[str, tuple[str, bool]]) -> tuple[str, str]:
+        """Return normalized (module_path, view_name) so mixed import styles cancel in set diffs."""
         parts = expr.split(".")
         vname = parts[-1]
         if len(parts) > 1:
             mod_alias = ".".join(parts[:-1])
-            mod_hint = import_map.get(mod_alias, import_map.get(parts[0], parts[0]))
+            mapped = import_map.get(mod_alias)
+            if mapped:
+                mod_hint = mapped[0]
+            else:
+                base = import_map.get(parts[0])
+                if base:
+                    mod_hint = ".".join([base[0], *parts[1:-1]])
+                else:
+                    mod_hint = mod_alias
         else:
-            mod_hint = import_map.get(vname, "")
-        return mod_hint.replace(".", "/").lower(), vname
+            mapped = import_map.get(vname)
+            mod_hint = mapped[0] if mapped else ""
+        return mod_hint.replace(".", "/").strip("/").lower(), vname
+
+    def _call_name(node: ast.AST) -> str:
+        if isinstance(node, ast.Name):
+            return node.id
+        if isinstance(node, ast.Attribute):
+            return node.attr
+        return ""
+
+    def _expr_dotted(node: ast.AST) -> str | None:
+        if isinstance(node, ast.Name):
+            return node.id
+        if isinstance(node, ast.Attribute):
+            prefix = _expr_dotted(node.value)
+            return f"{prefix}.{node.attr}" if prefix else None
+        return None
+
+    def _collect_url_view_refs(
+        node: ast.AST,
+        wrapped: bool,
+        import_map: dict[str, tuple[str, bool]],
+        scope: pathlib.Path,
+    ) -> None:
+        if isinstance(node, ast.Call):
+            cname = _call_name(node.func)
+            if cname == "login_required":
+                for arg in node.args[:1]:
+                    _collect_url_view_refs(arg, True, import_map, scope)
+                return
+            if cname == "include":
+                return
+            if cname == "as_view":
+                dotted = _expr_dotted(node.func.value) if isinstance(node.func, ast.Attribute) else None
+                if dotted:
+                    target = wrapped_mounts if wrapped else unwrapped_mounts
+                    target.setdefault(scope, set()).add(_split_view_ref(dotted, import_map))
+                return
+            # Non-auth wrappers like csrf_exempt(view), never_cache(view), cache_page(60)(view).
+            if isinstance(node.func, ast.Call):
+                for arg in node.args:
+                    _collect_url_view_refs(arg, wrapped, import_map, scope)
+                return
+            for arg in node.args:
+                _collect_url_view_refs(arg, wrapped, import_map, scope)
+            return
+        dotted = _expr_dotted(node)
+        if dotted and dotted not in ("login_required", "include") and not dotted.endswith((".login_required", ".include")):
+            target = wrapped_mounts if wrapped else unwrapped_mounts
+            target.setdefault(scope, set()).add(_split_view_ref(dotted, import_map))
+
+    def _resolve_py_import_module(urls_file: pathlib.Path, level: int, module: str | None) -> str:
+        if level > 0:
+            base = urls_file.resolve().parent
+            for _ in range(level - 1):
+                base = base.parent
+            try:
+                rel_dir = base.relative_to(repo_dir.resolve()).as_posix()
+            except ValueError:
+                rel_dir = ""
+            parts = [rel_dir] if rel_dir and rel_dir != "." else []
+            if module:
+                parts.append(module.replace(".", "/"))
+            return "/".join(parts)
+        return (module or "").replace(".", "/")
 
     for p in sorted(repo_dir.rglob("*.py")):
         if _is_ignored(p):
@@ -636,34 +706,39 @@ def _django_global_protections(
                 drf_perm_by_root[scope] = is_auth_default
         elif name == "urls.py":
             raw = "\n".join(_safe_read_lines(p, repo_dir))
-            text = _strip_py_comments(raw)
-            import_map: dict[str, str] = {}
+            if not raw:
+                continue
             try:
                 utree = ast.parse(raw, filename=str(p))
-                for unode in utree.body:
-                    if isinstance(unode, ast.ImportFrom):
-                        mod = unode.module or ""
-                        for alias in unode.names:
-                            local = alias.asname or alias.name
-                            import_map[local] = f"{mod}.{alias.name}" if mod else alias.name
-                    elif isinstance(unode, ast.Import):
-                        for alias in unode.names:
-                            local = alias.asname or alias.name.split(".")[0]
-                            import_map[local] = alias.name
             except SyntaxError:
-                pass
-            for m in url_wrap_re.finditer(text):
-                expr = m.group(1)
-                if expr == "login_required":
-                    continue
-                wrapped_mounts.setdefault(scope, set()).add(_split_view_ref(expr, import_map))
-            for m in url_bare_re.finditer(text):
-                expr = m.group(1)
-                if expr == "login_required" or expr.endswith(".login_required"):
-                    continue
-                if expr == "include" or expr.endswith(".include"):
-                    continue
-                unwrapped_mounts.setdefault(scope, set()).add(_split_view_ref(expr, import_map))
+                continue
+            import_map: dict[str, tuple[str, bool]] = {}
+            for unode in utree.body:
+                if isinstance(unode, ast.ImportFrom):
+                    mod_path = _resolve_py_import_module(p, unode.level, unode.module)
+                    for alias in unode.names:
+                        local = alias.asname or alias.name
+                        if unode.module:
+                            # `from pkg.views import View` -> module is `pkg/views`,
+                            # `from . import views` -> module is `<rel>/views`.
+                            candidate = f"{mod_path}/{alias.name}" if mod_path else alias.name
+                            cand_file = repo_dir / f"{candidate}.py"
+                            if cand_file.is_file() or (repo_dir / candidate).is_dir():
+                                import_map[local] = (candidate, True)
+                            else:
+                                import_map[local] = (mod_path, False)
+                        else:
+                            # `from . import views`
+                            candidate = f"{mod_path}/{alias.name}" if mod_path else alias.name
+                            import_map[local] = (candidate, True)
+                elif isinstance(unode, ast.Import):
+                    for alias in unode.names:
+                        local = alias.asname or alias.name.split(".")[0]
+                        import_map[local] = (alias.name.replace(".", "/"), True)
+            for unode in ast.walk(utree):
+                if isinstance(unode, ast.Call) and _call_name(unode.func) in ("path", "re_path", "url"):
+                    if len(unode.args) >= 2:
+                        _collect_url_view_refs(unode.args[1], False, import_map, scope)
 
     url_wrapped_only: dict[pathlib.Path, set[tuple[str, str]]] = {}
     for scope, wset in wrapped_mounts.items():

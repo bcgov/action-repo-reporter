@@ -3423,6 +3423,39 @@ class DedupeAndContextualizeTests(unittest.TestCase):
             self.assertEqual(1, len(rm_data["findings"]))
             self.assertEqual("High", rm_data["findings"][0]["severity"])
             self.assertEqual(2, rm_data["findings"][0]["occurrence_count"])
+            self.assertEqual([], rm_data["vex_summary"]["unreachable_packages"])
+
+            # 9. Django urls.py relative imports, mixed import styles, and csrf_exempt wrappers.
+            dj_u = t / "dj_urls"
+            (dj_u / "app1").mkdir(parents=True)
+            (dj_u / "app2").mkdir(parents=True)
+            (dj_u / "manage.py").write_text("# manage\n")
+            (dj_u / "app1/urls.py").write_text(
+                "from . import views\n"
+                "from app1.views import DualView\n"
+                "urlpatterns = [\n"
+                "    path('a/', login_required(views.ItemView.as_view())),\n"
+                "    path('b/', login_required(views.DualView.as_view())),\n"
+                "    path('c/', DualView.as_view()),\n"
+                "    path('d/', login_required(views.CsrfView.as_view())),\n"
+                "    path('e/', csrf_exempt(views.CsrfView.as_view())),\n"
+                "]\n"
+            )
+            (dj_u / "app1/views.py").write_text(
+                "from rest_framework.views import APIView\n"
+                "class ItemView(APIView):\n    def post(self, request): pass\n"
+                "class DualView(APIView):\n    def post(self, request): pass\n"
+                "class CsrfView(APIView):\n    def post(self, request): pass\n"
+            )
+            (dj_u / "app2/views.py").write_text(
+                "from rest_framework.views import APIView\n"
+                "class ItemView(APIView):\n    def post(self, request): pass\n"
+            )
+            dj_u_findings = [(f["evidence"][0]["file"], f["title"]) for f in sem.analyze_authz_django(dj_u)]
+            self.assertFalse(any(p == "app1/views.py" and "ItemView" in ttl for p, ttl in dj_u_findings), dj_u_findings)
+            self.assertTrue(any(p == "app2/views.py" and "ItemView" in ttl for p, ttl in dj_u_findings), dj_u_findings)
+            self.assertTrue(any("DualView" in ttl for _, ttl in dj_u_findings), dj_u_findings)
+            self.assertTrue(any("CsrfView" in ttl for _, ttl in dj_u_findings), dj_u_findings)
 
 
 if __name__ == "__main__":

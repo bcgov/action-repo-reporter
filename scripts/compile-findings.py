@@ -2718,6 +2718,17 @@ class Compiler:
             vex_summary["unreachable_findings"] = sum(
                 1 for f in dep_findings if f.get("reachability") == "unreachable"
             )
+            vex_summary["unassessed_findings"] = sum(
+                1 for f in dep_findings if f.get("reachability") not in ("reachable", "unreachable")
+            )
+            vex_summary["reachable_packages"] = sorted({
+                str(f.get("package")) for f in dep_findings
+                if f.get("reachability") == "reachable" and f.get("package")
+            })
+            vex_summary["unreachable_packages"] = sorted({
+                str(f.get("package")) for f in dep_findings
+                if f.get("reachability") == "unreachable" and f.get("package")
+            })
         inventory = self.public_inventory()
         # Classify components and attribute findings
         components = classify_components(self.root, self.repo)
