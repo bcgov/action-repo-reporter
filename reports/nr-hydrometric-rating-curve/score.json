@@ -1,19 +1,20 @@
 {
-  "score": 49,
+  "score": 77,
+  "risk_score": 23,
   "counts": {
     "Critical": 0,
-    "High": 8,
-    "Medium": 6,
+    "High": 2,
+    "Medium": 3,
     "Low": 4
   },
   "breakdown": {
     "Critical": 0,
-    "High": 40,
-    "Medium": 8,
+    "High": 16,
+    "Medium": 6,
     "Low": 1
   },
-  "accepted": 18,
-  "accepted_for_score": 18,
+  "accepted": 9,
+  "accepted_for_score": 9,
   "dev_dependency_counts": {
     "Critical": 0,
     "High": 0,

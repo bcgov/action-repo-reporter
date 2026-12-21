@@ -1,6 +1,6 @@
 {
   "repository": "bcgov/nr-seedtransfer-map",
-  "commit": "d0992ca28b089755287cc8b092beff01dc3604e8",
+  "commit": "a1c629bf1a85418e7e954714c977b8998f5872af",
   "components": [
     {
       "id": "root-app",
@@ -27,192 +27,22 @@
     ]
   },
   "vex_summary": {
-    "total_dependency_findings": 0,
+    "total_dependency_findings": 1,
     "reachable_findings": 0,
-    "unreachable_findings": 0,
+    "unreachable_findings": 1,
     "unassessed_findings": 0,
     "reachable_packages": [],
-    "unreachable_packages": [],
+    "unreachable_packages": [
+      "minimatch"
+    ],
     "unassessed_packages": []
   },
   "attack_chains": [],
   "findings": [
     {
-      "id": "CRYPTO-001",
-      "domain": "CRYPTO",
-      "severity": "Medium",
-      "title": "Detected possible user input going into a `path.join` or `path.resolve` function. This could possibly lead to a path traversal vulnerability,  where the attacke",
-      "evidence": [
-        {
-          "file": "scripts/convert-to-fgb.js",
-          "line": 204,
-          "snippet": "[redacted: possible credential]"
-        }
-      ],
-      "impact": "Detected possible user input going into a `path.join` or `path.resolve` function. This could possibly lead to a path traversal vulnerability,  where the attacker can access arbitrary files stored in the file system. Instead, be sure to sani CWE: CWE-22 OWASP: A01 Broken Access Control",
-      "recommendation": "Follow Semgrep rule guidance for javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal: https://owasp.org/www-community/attacks/Path_Traversal",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-22"
-      ],
-      "owasp": [
-        "A01 Broken Access Control"
-      ],
-      "component": "root-app"
-    },
-    {
-      "id": "CRYPTO-002",
-      "domain": "CRYPTO",
-      "severity": "Medium",
-      "title": "Detected possible user input going into a `path.join` or `path.resolve` function. This could possibly lead to a path traversal vulnerability,  where the attacke",
-      "evidence": [
-        {
-          "file": "scripts/convert-to-fgb.js",
-          "line": 240,
-          "snippet": "[redacted: possible credential]"
-        }
-      ],
-      "impact": "Detected possible user input going into a `path.join` or `path.resolve` function. This could possibly lead to a path traversal vulnerability,  where the attacker can access arbitrary files stored in the file system. Instead, be sure to sani CWE: CWE-22 OWASP: A01 Broken Access Control",
-      "recommendation": "Follow Semgrep rule guidance for javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal: https://owasp.org/www-community/attacks/Path_Traversal",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-22"
-      ],
-      "owasp": [
-        "A01 Broken Access Control"
-      ],
-      "component": "root-app"
-    },
-    {
-      "id": "CRYPTO-003",
-      "domain": "CRYPTO",
-      "severity": "Medium",
-      "title": "Detected possible user input going into a `path.join` or `path.resolve` function. This could possibly lead to a path traversal vulnerability,  where the attacke",
-      "evidence": [
-        {
-          "file": "scripts/export-layers-to-fgb.js",
-          "line": 57,
-          "snippet": "[redacted: possible credential]"
-        }
-      ],
-      "impact": "Detected possible user input going into a `path.join` or `path.resolve` function. This could possibly lead to a path traversal vulnerability,  where the attacker can access arbitrary files stored in the file system. Instead, be sure to sani CWE: CWE-22 OWASP: A01 Broken Access Control",
-      "recommendation": "Follow Semgrep rule guidance for javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal: https://owasp.org/www-community/attacks/Path_Traversal",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-22"
-      ],
-      "owasp": [
-        "A01 Broken Access Control"
-      ],
-      "component": "root-app"
-    },
-    {
-      "id": "INJ-001",
-      "domain": "INJ",
-      "severity": "Medium",
-      "title": "This tag is missing an 'integrity' subresource integrity attribute. The 'integrity' attribute allows for the browser to verify that externally hosted files (for",
-      "evidence": [
-        {
-          "file": "docs/index.html",
-          "line": 22,
-          "snippet": "<link rel=\"stylesheet\" href=\"https://js.arcgis.com/4.34/esri/themes/light/main.css\" />"
-        }
-      ],
-      "impact": "This tag is missing an 'integrity' subresource integrity attribute. The 'integrity' attribute allows for the browser to verify that externally hosted files (for example from a CDN) are delivered without unexpected manipulation. Without this CWE: CWE-353",
-      "recommendation": "Follow Semgrep rule guidance for html.security.audit.missing-integrity.missing-integrity: https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-353"
-      ],
-      "component": "root-app"
-    },
-    {
-      "id": "INJ-002",
-      "domain": "INJ",
-      "severity": "Medium",
-      "title": "This tag is missing an 'integrity' subresource integrity attribute. The 'integrity' attribute allows for the browser to verify that externally hosted files (for",
-      "evidence": [
-        {
-          "file": "docs/index.html",
-          "line": 35,
-          "snippet": "<script src=\"https://js.arcgis.com/4.34/\"></script>"
-        }
-      ],
-      "impact": "This tag is missing an 'integrity' subresource integrity attribute. The 'integrity' attribute allows for the browser to verify that externally hosted files (for example from a CDN) are delivered without unexpected manipulation. Without this CWE: CWE-353",
-      "recommendation": "Follow Semgrep rule guidance for html.security.audit.missing-integrity.missing-integrity: https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-353"
-      ],
-      "component": "root-app"
-    },
-    {
-      "id": "INJ-003",
-      "domain": "INJ",
-      "severity": "Medium",
-      "title": "This tag is missing an 'integrity' subresource integrity attribute. The 'integrity' attribute allows for the browser to verify that externally hosted files (for",
-      "evidence": [
-        {
-          "file": "docs/index.html",
-          "line": 36,
-          "snippet": "<script type=\"module\" src=\"https://js.arcgis.com/4.34/map-components/\"></script>"
-        }
-      ],
-      "impact": "This tag is missing an 'integrity' subresource integrity attribute. The 'integrity' attribute allows for the browser to verify that externally hosted files (for example from a CDN) are delivered without unexpected manipulation. Without this CWE: CWE-353",
-      "recommendation": "Follow Semgrep rule guidance for html.security.audit.missing-integrity.missing-integrity: https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-353"
-      ],
-      "component": "root-app"
-    },
-    {
-      "id": "INJ-004",
-      "domain": "INJ",
-      "severity": "Medium",
-      "title": "This tag is missing an 'integrity' subresource integrity attribute. The 'integrity' attribute allows for the browser to verify that externally hosted files (for",
-      "evidence": [
-        {
-          "file": "docs/index.html",
-          "line": 37,
-          "snippet": "<script"
-        }
-      ],
-      "impact": "This tag is missing an 'integrity' subresource integrity attribute. The 'integrity' attribute allows for the browser to verify that externally hosted files (for example from a CDN) are delivered without unexpected manipulation. Without this CWE: CWE-353",
-      "recommendation": "Follow Semgrep rule guidance for html.security.audit.missing-integrity.missing-integrity: https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-353"
-      ],
-      "component": "root-app"
-    },
-    {
-      "id": "INJ-005",
-      "domain": "INJ",
-      "severity": "Medium",
-      "title": "Manually-created forms in django templates should specify a csrf_token to prevent CSRF attacks.",
-      "evidence": [
-        {
-          "file": "docs/index.html",
-          "line": 423,
-          "snippet": "[redacted: possible credential]"
-        }
-      ],
-      "impact": "Manually-created forms in django templates should specify a csrf_token to prevent CSRF attacks. CWE: CWE-352 OWASP: A01 Broken Access Control",
-      "recommendation": "Follow Semgrep rule guidance for python.django.security.django-no-csrf-token.django-no-csrf-token: https://docs.djangoproject.com/en/4.2/howto/csrf/",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-352"
-      ],
-      "owasp": [
-        "A01 Broken Access Control"
-      ],
-      "component": "root-app"
-    },
-    {
-      "id": "INJ-006",
-      "domain": "INJ",
-      "severity": "Medium",
+      "id": "CICD-001",
+      "domain": "CICD",
+      "severity": "Low",
       "title": "This Renovate configuration does not set a minimum release age. Newly published packages can be malicious or unstable. Add `\"minimumReleaseAge\": \"7 days\"` withi",
       "evidence": [
         {
@@ -224,9 +54,151 @@
       "impact": "This Renovate configuration does not set a minimum release age. Newly published packages can be malicious or unstable. Add `\"minimumReleaseAge\": \"7 days\"` within a `packageRules` entry to wait 7 days before proposing updates to newly publis CWE: CWE-829",
       "recommendation": "Follow Semgrep rule guidance for package_managers.renovate.renovate-missing-minimum-release-age.renovate-missing-minimum-release-age: https://docs.renovatebot.com/configuration-options/#minimumreleaseage",
       "source": "semgrep",
+      "rule_id": "package_managers.renovate.renovate-missing-minimum-release-age.renovate-missing-minimum-release-age",
+      "raw_severity": "Medium",
+      "severity_context": "Supply-chain hardening config suggestion rather than a runtime vulnerability.",
       "cwe": [
         "CWE-829"
       ],
+      "occurrence_count": 1,
+      "component": "root-app"
+    },
+    {
+      "id": "CONFIG-001",
+      "domain": "CONFIG",
+      "severity": "Low",
+      "title": "This tag is missing an 'integrity' subresource integrity attribute. The 'integrity' attribute allows for the browser to verify that externally hosted files (for",
+      "evidence": [
+        {
+          "file": "docs/index.html",
+          "line": 22,
+          "snippet": "<link rel=\"stylesheet\" href=\"https://js.arcgis.com/4.34/esri/themes/light/main.css\" />"
+        },
+        {
+          "file": "docs/index.html",
+          "line": 35,
+          "snippet": "<script src=\"https://js.arcgis.com/4.34/\"></script>"
+        },
+        {
+          "file": "docs/index.html",
+          "line": 36,
+          "snippet": "<script type=\"module\" src=\"https://js.arcgis.com/4.34/map-components/\"></script>"
+        },
+        {
+          "file": "docs/index.html",
+          "line": 37,
+          "snippet": "<script"
+        }
+      ],
+      "impact": "This tag is missing an 'integrity' subresource integrity attribute. The 'integrity' attribute allows for the browser to verify that externally hosted files (for example from a CDN) are delivered without unexpected manipulation. Without this CWE: CWE-353",
+      "recommendation": "Follow Semgrep rule guidance for html.security.audit.missing-integrity.missing-integrity: https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures",
+      "source": "semgrep",
+      "rule_id": "html.security.audit.missing-integrity.missing-integrity",
+      "raw_severity": "Medium",
+      "severity_context": "Generic SRI audit rule; capped at Low pending confirmation that external assets are untrusted.",
+      "cwe": [
+        "CWE-353"
+      ],
+      "occurrence_count": 4,
+      "component": "root-app"
+    },
+    {
+      "id": "CONFIG-005",
+      "domain": "CONFIG",
+      "severity": "Low",
+      "title": "Manually-created forms in django templates should specify a csrf_token to prevent CSRF attacks.",
+      "evidence": [
+        {
+          "file": "docs/index.html",
+          "line": 423,
+          "snippet": "[redacted: possible credential]"
+        }
+      ],
+      "impact": "Manually-created forms in django templates should specify a csrf_token to prevent CSRF attacks. CWE: CWE-352 OWASP: A01 Broken Access Control",
+      "recommendation": "Follow Semgrep rule guidance for python.django.security.django-no-csrf-token.django-no-csrf-token: https://docs.djangoproject.com/en/4.2/howto/csrf/",
+      "source": "semgrep",
+      "rule_id": "python.django.security.django-no-csrf-token.django-no-csrf-token",
+      "raw_severity": "Medium",
+      "severity_context": "Django CSRF rule fired in a repository without detected Django application files.",
+      "cwe": [
+        "CWE-352"
+      ],
+      "owasp": [
+        "A01 Broken Access Control"
+      ],
+      "occurrence_count": 1,
+      "component": "root-app"
+    },
+    {
+      "id": "DEPS-001",
+      "domain": "DEPS",
+      "severity": "Low",
+      "title": "minimatch 11.0.9 affected by GHSA-3924-r96c-gp9w",
+      "evidence": [
+        {
+          "file": "package-lock.json",
+          "line": 1319,
+          "snippet": "\"node_modules/minimatch\": {"
+        }
+      ],
+      "impact": "minimatch: Proto Key Bypasses Cache-Key Weighting in minimatch's Shared Matcher Cache CWE: CWE-1321 Aliases: CVE-2026-141514.",
+      "recommendation": "Upgrade minimatch from 11.0.9 to a patched release per GHSA-3924-r96c-gp9w.",
+      "source": "osv-scanner",
+      "package": "minimatch",
+      "dependency_scope": "development",
+      "advisory_ids": [
+        "GHSA-3924-r96c-gp9w",
+        "CVE-2026-141514"
+      ],
+      "cwe": [
+        "CWE-1321"
+      ],
+      "owasp": [
+        "A08 Software and Data Integrity Failures"
+      ],
+      "reachability": "unreachable",
+      "vex_status": "not_affected",
+      "vex_justification": "vulnerable_code_not_in_execute_path (unimported transitive dependency with no imported parent callers)",
+      "original_severity": "Low",
+      "effective_severity": "Low",
+      "occurrence_count": 1,
+      "component": "root-app"
+    },
+    {
+      "id": "INJ-001",
+      "domain": "INJ",
+      "severity": "Low",
+      "title": "Detected possible user input going into a `path.join` or `path.resolve` function. This could possibly lead to a path traversal vulnerability,  where the attacke",
+      "evidence": [
+        {
+          "file": "scripts/convert-to-fgb.js",
+          "line": 204,
+          "snippet": "const jsonPath = path.join(versionDir, file);"
+        },
+        {
+          "file": "scripts/convert-to-fgb.js",
+          "line": 240,
+          "snippet": "const jsonPath = path.join(versionDir, file);"
+        },
+        {
+          "file": "scripts/export-layers-to-fgb.js",
+          "line": 57,
+          "snippet": "const filePath = path.join(sourceDir, filename);"
+        }
+      ],
+      "impact": "Detected possible user input going into a `path.join` or `path.resolve` function. This could possibly lead to a path traversal vulnerability,  where the attacker can access arbitrary files stored in the file system. Instead, be sure to sani CWE: CWE-22 OWASP: A01 Broken Access Control",
+      "recommendation": "Follow Semgrep rule guidance for javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal: https://owasp.org/www-community/attacks/Path_Traversal",
+      "source": "semgrep",
+      "rule_id": "javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal",
+      "raw_severity": "Medium",
+      "severity_context": "Generic path.join/path.resolve audit rule; capped at Low pending taint confirmation.",
+      "cwe": [
+        "CWE-22"
+      ],
+      "owasp": [
+        "A01 Broken Access Control"
+      ],
+      "occurrence_count": 3,
       "component": "root-app"
     }
   ],
@@ -257,14 +229,11 @@
     {
       "id": "cicd",
       "status": "analyzed",
-      "note": "Reviewed 5 GitHub workflow file(s) under .github/workflows; 0 supply-chain/workflow finding(s) from scanners.",
-      "finding_ids": [],
-      "evidence": [
-        {
-          "file": ".github/workflows/demo-deploy.yml",
-          "line": 1
-        }
-      ]
+      "note": "Reviewed 5 GitHub workflow file(s) under .github/workflows; 1 supply-chain/workflow finding(s) from scanners.",
+      "finding_ids": [
+        "CICD-001"
+      ],
+      "evidence": []
     },
     {
       "id": "zero-trust",
@@ -300,21 +269,26 @@
     {
       "id": "injection",
       "status": "analyzed",
-      "note": "Semgrep 1.184.0 ran with 23 result(s). scanned 39 path(s). 6 injection-domain finding(s) promoted.",
+      "note": "Semgrep 1.184.0 ran with 23 result(s). scanned 39 path(s). 1 injection-domain finding(s) promoted.",
       "finding_ids": [
-        "INJ-001",
-        "INJ-002",
-        "INJ-003",
-        "INJ-004",
-        "INJ-005",
-        "INJ-006"
+        "INJ-001"
       ],
       "evidence": []
     },
     {
       "id": "configuration",
       "status": "analyzed",
-      "note": "Configuration findings from scanners: 0. Public manifests reviewed for CORS/debug/TLS defaults where cited.",
+      "note": "Configuration findings from scanners: 2. Public manifests reviewed for CORS/debug/TLS defaults where cited.",
+      "finding_ids": [
+        "CONFIG-001",
+        "CONFIG-005"
+      ],
+      "evidence": []
+    },
+    {
+      "id": "cryptography",
+      "status": "analyzed",
+      "note": "Cryptography file checks and scanner hits: 0 open, 0 confirmed-fixed.",
       "finding_ids": [],
       "evidence": [
         {
@@ -322,17 +296,6 @@
           "line": 1
         }
       ]
-    },
-    {
-      "id": "cryptography",
-      "status": "analyzed",
-      "note": "Cryptography file checks and scanner hits: 3 open, 0 confirmed-fixed.",
-      "finding_ids": [
-        "CRYPTO-001",
-        "CRYPTO-002",
-        "CRYPTO-003"
-      ],
-      "evidence": []
     },
     {
       "id": "secrets",
@@ -363,15 +326,10 @@
       "status": "analyzed",
       "note": "Semgrep 1.184.0 ran with 23 result(s). scanned 39 path(s). Public proxy for GitHub code-scanning until #96. GitHub's own alert list was not read (code-scanning: HTTP 403 or unavailable). This is a coverage gap for alert contents, not proof that SAST is absent. In-repo SAST evidence: CodeQL (GitHub code scanning default setup (dynamic/github-code-scanning/codeql); not stored in the repository).",
       "finding_ids": [
-        "CRYPTO-001",
-        "CRYPTO-002",
-        "CRYPTO-003",
-        "INJ-001",
-        "INJ-002",
-        "INJ-003",
-        "INJ-004",
-        "INJ-005",
-        "INJ-006"
+        "CICD-001",
+        "CONFIG-001",
+        "CONFIG-005",
+        "INJ-001"
       ],
       "evidence": []
     },
@@ -390,26 +348,20 @@
     {
       "id": "dependabot",
       "status": "analyzed",
-      "note": "osv-scanner osv-scanner ran with 0 result(s). 0 advisory hit(s). Trivy 0.76.1 ran with 0 result(s). 0 vuln(s), 0 misconfig(s). Public proxy for Dependabot until #96. GitHub's own alert list was not read (403/unavailable).",
-      "finding_ids": [],
-      "evidence": [
-        {
-          "file": "README.md",
-          "line": 1
-        }
-      ]
+      "note": "osv-scanner osv-scanner ran with 1 result(s). 1 advisory hit(s). Trivy 0.76.1 ran with 0 result(s). 0 vuln(s), 0 misconfig(s). Public proxy for Dependabot until #96. GitHub's own alert list was not read (403/unavailable).",
+      "finding_ids": [
+        "DEPS-001"
+      ],
+      "evidence": []
     },
     {
       "id": "dependencies",
       "status": "analyzed",
-      "note": "osv-scanner osv-scanner ran with 0 result(s). 0 advisory hit(s). Trivy 0.76.1 ran with 0 result(s). 0 vuln(s), 0 misconfig(s). 0 open dependency finding(s) after dedupe (0 runtime, 0 development-only; development-only are listed but excluded from the main score).",
-      "finding_ids": [],
-      "evidence": [
-        {
-          "file": "README.md",
-          "line": 1
-        }
-      ]
+      "note": "osv-scanner osv-scanner ran with 1 result(s). 1 advisory hit(s). Trivy 0.76.1 ran with 0 result(s). 0 vuln(s), 0 misconfig(s). 1 open dependency finding(s) after dedupe (0 runtime, 1 development-only; development-only are listed but excluded from the main score).",
+      "finding_ids": [
+        "DEPS-001"
+      ],
+      "evidence": []
     },
     {
       "id": "containers-iac",
@@ -468,8 +420,8 @@
     "osv-scanner": {
       "ok": true,
       "version": "osv-scanner",
-      "count": 0,
-      "detail": "0 advisory hit(s)"
+      "count": 1,
+      "detail": "1 advisory hit(s)"
     },
     "trivy": {
       "ok": true,

@@ -1,6 +1,6 @@
 {
   "repository": "bcgov/nr-fom",
-  "commit": "d9db87b37c604ef093b2ba76e705ceba2c620159",
+  "commit": "65e018d27aae7123c80bfcf7026bda7e5b48399e",
   "components": [
     {
       "id": "admin-web-server",
@@ -183,9 +183,9 @@
     ]
   },
   "vex_summary": {
-    "total_dependency_findings": 5,
-    "reachable_findings": 2,
-    "unreachable_findings": 1,
+    "total_dependency_findings": 6,
+    "reachable_findings": 3,
+    "unreachable_findings": 3,
     "unassessed_findings": 0,
     "reachable_packages": [
       "minimatch"
@@ -205,19 +205,21 @@
       "evidence": [
         {
           "file": ".github/workflows/.deploy.yml",
-          "line": 69,
+          "line": 78,
           "snippet": "run: |"
         }
       ],
       "impact": "Using variable interpolation `${{...}}` with `github` context data in a `run:` step could allow an attacker to inject their own code into the runner. This would allow them to steal secrets and code. `github` context data can have arbitrary  CWE: CWE-78 OWASP: A03 Injection",
       "recommendation": "Follow Semgrep rule guidance for yaml.github-actions.security.run-shell-injection.run-shell-injection: https://docs.github.com/en/actions/learn-github-actions/security-hardening-for-github-actions#understanding-the-risk-of-script-injections",
       "source": "semgrep",
+      "rule_id": "yaml.github-actions.security.run-shell-injection.run-shell-injection",
       "cwe": [
         "CWE-78"
       ],
       "owasp": [
         "A03 Injection"
       ],
+      "occurrence_count": 1,
       "component": "root"
     },
     {
@@ -235,20 +237,56 @@
       "impact": "Access-Control-Allow-Origin response header is set to \"*\". This will disable CORS Same Origin Policy restrictions. CWE: CWE-183",
       "recommendation": "Follow Semgrep rule guidance for typescript.nestjs.security.audit.nestjs-header-cors-any.nestjs-header-cors-any: https://owasp.org/Top10/A04_2021-Insecure_Design",
       "source": "semgrep",
+      "rule_id": "typescript.nestjs.security.audit.nestjs-header-cors-any.nestjs-header-cors-any",
       "cwe": [
         "CWE-183"
       ],
+      "occurrence_count": 1,
       "component": "api"
     },
     {
-      "id": "DEPS-004",
+      "id": "DEPS-005",
+      "domain": "DEPS",
+      "severity": "Medium",
+      "title": "minimatch 10.2.6 affected by GHSA-c859-jr93-m5j4",
+      "evidence": [
+        {
+          "file": "package-lock.json",
+          "line": 4294,
+          "snippet": "\"node_modules/@jest/reporters/node_modules/minimatch\": {"
+        }
+      ],
+      "impact": "minimatch: minimatch.escape() output matches more or less than the literal input CWE: CWE-116 Aliases: CVE-2026-140006.",
+      "recommendation": "Upgrade minimatch from 10.2.6 to a patched release per GHSA-c859-jr93-m5j4.",
+      "source": "osv-scanner",
+      "package": "minimatch",
+      "dependency_scope": "development",
+      "advisory_ids": [
+        "GHSA-c859-jr93-m5j4",
+        "CVE-2026-140006"
+      ],
+      "cwe": [
+        "CWE-116"
+      ],
+      "reachability": "reachable",
+      "vex_status": "affected",
+      "vex_justification": "Transitively reachable via imported package 'typescript-eslint'.",
+      "occurrence_count": 2,
+      "versions": [
+        "10.2.6",
+        "9.0.9"
+      ],
+      "component": "root"
+    },
+    {
+      "id": "DEPS-006",
       "domain": "DEPS",
       "severity": "Medium",
       "title": "minimatch 10.2.6 affected by GHSA-g3hv-75wg-m249",
       "evidence": [
         {
           "file": "package-lock.json",
-          "line": 4292,
+          "line": 4294,
           "snippet": "\"node_modules/@jest/reporters/node_modules/minimatch\": {"
         }
       ],
@@ -264,39 +302,15 @@
       "cwe": [
         "CWE-405"
       ],
-      "component": "root",
       "reachability": "reachable",
       "vex_status": "affected",
-      "vex_justification": "Transitively reachable via imported package 'typescript-eslint'."
-    },
-    {
-      "id": "DEPS-005",
-      "domain": "DEPS",
-      "severity": "Medium",
-      "title": "minimatch 9.0.9 affected by GHSA-g3hv-75wg-m249",
-      "evidence": [
-        {
-          "file": "package-lock.json",
-          "line": 4292,
-          "snippet": "\"node_modules/@jest/reporters/node_modules/minimatch\": {"
-        }
+      "vex_justification": "Transitively reachable via imported package 'typescript-eslint'.",
+      "occurrence_count": 2,
+      "versions": [
+        "10.2.6",
+        "9.0.9"
       ],
-      "impact": "minimatch has potential denial of service via globparts amplification CWE: CWE-405 Aliases: CVE-2026-118764.",
-      "recommendation": "Upgrade minimatch from 9.0.9 to a patched release per GHSA-g3hv-75wg-m249.",
-      "source": "osv-scanner",
-      "package": "minimatch",
-      "dependency_scope": "development",
-      "advisory_ids": [
-        "GHSA-g3hv-75wg-m249",
-        "CVE-2026-118764"
-      ],
-      "cwe": [
-        "CWE-405"
-      ],
-      "component": "root",
-      "reachability": "reachable",
-      "vex_status": "affected",
-      "vex_justification": "Transitively reachable via imported package 'typescript-eslint'."
+      "component": "root"
     },
     {
       "id": "INFRA-001",
@@ -308,175 +322,52 @@
           "file": "admin/openshift.deploy.yml",
           "line": 94,
           "snippet": "securityContext:"
-        }
-      ],
-      "impact": "In Kubernetes, each pod runs in its own isolated environment with its own set of security policies. However, certain container images may contain `setuid` or `setgid` binaries that could allow an attacker to perform privilege escalation and CWE: CWE-732",
-      "recommendation": "Follow Semgrep rule guidance for yaml.kubernetes.security.allow-privilege-escalation.allow-privilege-escalation: https://kubernetes.io/docs/concepts/policy/pod-security-policy/#privilege-escalation",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-732"
-      ],
-      "component": "admin"
-    },
-    {
-      "id": "INFRA-002",
-      "domain": "INFRA",
-      "severity": "Medium",
-      "title": "In Kubernetes, each pod runs in its own isolated environment with its own set of security policies. However, certain container images may contain `setuid` or `s",
-      "evidence": [
+        },
         {
           "file": "api/openshift.deploy.yml",
           "line": 109,
           "snippet": "securityContext:"
-        }
-      ],
-      "impact": "In Kubernetes, each pod runs in its own isolated environment with its own set of security policies. However, certain container images may contain `setuid` or `setgid` binaries that could allow an attacker to perform privilege escalation and CWE: CWE-732",
-      "recommendation": "Follow Semgrep rule guidance for yaml.kubernetes.security.allow-privilege-escalation.allow-privilege-escalation: https://kubernetes.io/docs/concepts/policy/pod-security-policy/#privilege-escalation",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-732"
-      ],
-      "component": "api"
-    },
-    {
-      "id": "INFRA-003",
-      "domain": "INFRA",
-      "severity": "Medium",
-      "title": "In Kubernetes, each pod runs in its own isolated environment with its own set of security policies. However, certain container images may contain `setuid` or `s",
-      "evidence": [
+        },
         {
           "file": "api/openshift.deploy.yml",
-          "line": 280,
+          "line": 265,
           "snippet": "securityContext:"
-        }
-      ],
-      "impact": "In Kubernetes, each pod runs in its own isolated environment with its own set of security policies. However, certain container images may contain `setuid` or `setgid` binaries that could allow an attacker to perform privilege escalation and CWE: CWE-732",
-      "recommendation": "Follow Semgrep rule guidance for yaml.kubernetes.security.allow-privilege-escalation.allow-privilege-escalation: https://kubernetes.io/docs/concepts/policy/pod-security-policy/#privilege-escalation",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-732"
-      ],
-      "component": "api"
-    },
-    {
-      "id": "INFRA-004",
-      "domain": "INFRA",
-      "severity": "Medium",
-      "title": "In Kubernetes, each pod runs in its own isolated environment with its own set of security policies. However, certain container images may contain `setuid` or `s",
-      "evidence": [
+        },
         {
           "file": "api/openshift.deploy.yml",
-          "line": 361,
+          "line": 351,
           "snippet": "securityContext:"
-        }
-      ],
-      "impact": "In Kubernetes, each pod runs in its own isolated environment with its own set of security policies. However, certain container images may contain `setuid` or `setgid` binaries that could allow an attacker to perform privilege escalation and CWE: CWE-732",
-      "recommendation": "Follow Semgrep rule guidance for yaml.kubernetes.security.allow-privilege-escalation.allow-privilege-escalation: https://kubernetes.io/docs/concepts/policy/pod-security-policy/#privilege-escalation",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-732"
-      ],
-      "component": "api"
-    },
-    {
-      "id": "INFRA-005",
-      "domain": "INFRA",
-      "severity": "Medium",
-      "title": "In Kubernetes, each pod runs in its own isolated environment with its own set of security policies. However, certain container images may contain `setuid` or `s",
-      "evidence": [
+        },
         {
           "file": "db/openshift.deploy.yml",
           "line": 160,
           "snippet": "securityContext:"
-        }
-      ],
-      "impact": "In Kubernetes, each pod runs in its own isolated environment with its own set of security policies. However, certain container images may contain `setuid` or `setgid` binaries that could allow an attacker to perform privilege escalation and CWE: CWE-732",
-      "recommendation": "Follow Semgrep rule guidance for yaml.kubernetes.security.allow-privilege-escalation.allow-privilege-escalation: https://kubernetes.io/docs/concepts/policy/pod-security-policy/#privilege-escalation",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-732"
-      ],
-      "component": "database"
-    },
-    {
-      "id": "INFRA-006",
-      "domain": "INFRA",
-      "severity": "Medium",
-      "title": "In Kubernetes, each pod runs in its own isolated environment with its own set of security policies. However, certain container images may contain `setuid` or `s",
-      "evidence": [
+        },
         {
           "file": "db/openshift.deploy.yml",
           "line": 276,
           "snippet": "securityContext:"
-        }
-      ],
-      "impact": "In Kubernetes, each pod runs in its own isolated environment with its own set of security policies. However, certain container images may contain `setuid` or `setgid` binaries that could allow an attacker to perform privilege escalation and CWE: CWE-732",
-      "recommendation": "Follow Semgrep rule guidance for yaml.kubernetes.security.allow-privilege-escalation.allow-privilege-escalation: https://kubernetes.io/docs/concepts/policy/pod-security-policy/#privilege-escalation",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-732"
-      ],
-      "component": "database"
-    },
-    {
-      "id": "INFRA-007",
-      "domain": "INFRA",
-      "severity": "Medium",
-      "title": "In Kubernetes, each pod runs in its own isolated environment with its own set of security policies. However, certain container images may contain `setuid` or `s",
-      "evidence": [
+        },
         {
           "file": "db/openshift.deploy.yml",
           "line": 364,
           "snippet": "securityContext:"
-        }
-      ],
-      "impact": "In Kubernetes, each pod runs in its own isolated environment with its own set of security policies. However, certain container images may contain `setuid` or `setgid` binaries that could allow an attacker to perform privilege escalation and CWE: CWE-732",
-      "recommendation": "Follow Semgrep rule guidance for yaml.kubernetes.security.allow-privilege-escalation.allow-privilege-escalation: https://kubernetes.io/docs/concepts/policy/pod-security-policy/#privilege-escalation",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-732"
-      ],
-      "component": "database"
-    },
-    {
-      "id": "INFRA-008",
-      "domain": "INFRA",
-      "severity": "Medium",
-      "title": "In Kubernetes, each pod runs in its own isolated environment with its own set of security policies. However, certain container images may contain `setuid` or `s",
-      "evidence": [
+        },
         {
           "file": "public/openshift.deploy.yml",
-          "line": 91,
+          "line": 94,
           "snippet": "securityContext:"
         }
       ],
       "impact": "In Kubernetes, each pod runs in its own isolated environment with its own set of security policies. However, certain container images may contain `setuid` or `setgid` binaries that could allow an attacker to perform privilege escalation and CWE: CWE-732",
       "recommendation": "Follow Semgrep rule guidance for yaml.kubernetes.security.allow-privilege-escalation.allow-privilege-escalation: https://kubernetes.io/docs/concepts/policy/pod-security-policy/#privilege-escalation",
       "source": "semgrep",
+      "rule_id": "yaml.kubernetes.security.allow-privilege-escalation.allow-privilege-escalation",
       "cwe": [
         "CWE-732"
       ],
+      "occurrence_count": 8,
       "component": "public"
-    },
-    {
-      "id": "INJ-001",
-      "domain": "INJ",
-      "severity": "Medium",
-      "title": "Depending on the context, user control data in `Object.assign` can cause web response to include data that it should not have or can lead to a mass assignment v",
-      "evidence": [
-        {
-          "file": "libs/utility/src/security/user.ts",
-          "line": 28,
-          "snippet": "Object.assign(user, JSON.parse(json)); // Use this syntax to start with a User object so its methods are available."
-        }
-      ],
-      "impact": "Depending on the context, user control data in `Object.assign` can cause web response to include data that it should not have or can lead to a mass assignment vulnerability. CWE: CWE-601",
-      "recommendation": "Follow Semgrep rule guidance for javascript.lang.security.insecure-object-assign.insecure-object-assign: https://cheatsheetseries.owasp.org/cheatsheets/Mass_Assignment_Cheat_Sheet.html",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-601"
-      ],
-      "component": "libs"
     },
     {
       "id": "DEPS-001",
@@ -486,7 +377,7 @@
       "evidence": [
         {
           "file": "package-lock.json",
-          "line": 4264,
+          "line": 4265,
           "snippet": "\"node_modules/@jest/reporters/node_modules/glob\": {"
         }
       ],
@@ -502,22 +393,63 @@
       "cwe": [
         "CWE-400"
       ],
-      "component": "root",
       "reachability": "unreachable",
       "vex_status": "not_affected",
       "vex_justification": "vulnerable_code_not_in_execute_path (unimported transitive dependency with no imported parent callers)",
       "original_severity": "Medium",
-      "effective_severity": "Low"
+      "effective_severity": "Low",
+      "occurrence_count": 1,
+      "component": "root"
     },
     {
       "id": "DEPS-002",
+      "domain": "DEPS",
+      "severity": "Low",
+      "title": "glob 10.5.0 affected by GHSA-c6wh-w8c3-cv3g",
+      "evidence": [
+        {
+          "file": "package-lock.json",
+          "line": 4265,
+          "snippet": "\"node_modules/@jest/reporters/node_modules/glob\": {"
+        }
+      ],
+      "impact": "Glob: Absolute `ignore` pattern silently bypassed when `root`/`cwd` path contains braces CWE: CWE-20, CWE-693 Aliases: CVE-2026-144291.",
+      "recommendation": "Upgrade glob from 10.5.0 to a patched release per GHSA-c6wh-w8c3-cv3g.",
+      "source": "osv-scanner",
+      "package": "glob",
+      "dependency_scope": "development",
+      "advisory_ids": [
+        "GHSA-c6wh-w8c3-cv3g",
+        "CVE-2026-144291"
+      ],
+      "cwe": [
+        "CWE-20",
+        "CWE-693"
+      ],
+      "owasp": [
+        "A03 Injection"
+      ],
+      "reachability": "unreachable",
+      "vex_status": "not_affected",
+      "vex_justification": "vulnerable_code_not_in_execute_path (unimported transitive dependency with no imported parent callers)",
+      "original_severity": "Medium",
+      "effective_severity": "Low",
+      "occurrence_count": 2,
+      "versions": [
+        "10.5.0",
+        "13.0.7"
+      ],
+      "component": "root"
+    },
+    {
+      "id": "DEPS-004",
       "domain": "DEPS",
       "severity": "Low",
       "title": "glob 13.0.7 affected by GHSA-qxr8-q827-836c",
       "evidence": [
         {
           "file": "package-lock.json",
-          "line": 4264,
+          "line": 4265,
           "snippet": "\"node_modules/@jest/reporters/node_modules/glob\": {"
         }
       ],
@@ -538,48 +470,70 @@
       "owasp": [
         "A04 Insecure Design"
       ],
-      "component": "root",
       "reachability": "unreachable",
       "vex_status": "not_affected",
       "vex_justification": "vulnerable_code_not_in_execute_path (unimported transitive dependency with no imported parent callers)",
       "original_severity": "Medium",
-      "effective_severity": "Low"
+      "effective_severity": "Low",
+      "occurrence_count": 1,
+      "component": "root"
     },
     {
-      "id": "DEPS-003",
+      "id": "DEPS-007",
       "domain": "DEPS",
       "severity": "Low",
-      "title": "glob 14.0.4 affected by GHSA-qxr8-q827-836c",
+      "title": "minimatch 11.0.9 affected by GHSA-3924-r96c-gp9w",
       "evidence": [
         {
           "file": "package-lock.json",
-          "line": 4264,
-          "snippet": "\"node_modules/@jest/reporters/node_modules/glob\": {"
+          "line": 4294,
+          "snippet": "\"node_modules/@jest/reporters/node_modules/minimatch\": {"
         }
       ],
-      "impact": "Glob : `ignore` patterns lack the braceExpandMax limit applied to `pattern` CWE: CWE-400, CWE-405, CWE-770 Aliases: CVE-2026-137196.",
-      "recommendation": "Upgrade glob from 14.0.4 to a patched release per GHSA-qxr8-q827-836c.",
+      "impact": "minimatch: Proto Key Bypasses Cache-Key Weighting in minimatch's Shared Matcher Cache CWE: CWE-1321 Aliases: CVE-2026-141514.",
+      "recommendation": "Upgrade minimatch from 11.0.9 to a patched release per GHSA-3924-r96c-gp9w.",
       "source": "osv-scanner",
-      "package": "glob",
+      "package": "minimatch",
       "dependency_scope": "development",
       "advisory_ids": [
-        "GHSA-qxr8-q827-836c",
-        "CVE-2026-137196"
+        "GHSA-3924-r96c-gp9w",
+        "CVE-2026-141514"
       ],
       "cwe": [
-        "CWE-400",
-        "CWE-405",
-        "CWE-770"
+        "CWE-1321"
       ],
       "owasp": [
-        "A04 Insecure Design"
+        "A08 Software and Data Integrity Failures"
       ],
-      "component": "root",
-      "reachability": "unreachable",
-      "vex_status": "not_affected",
-      "vex_justification": "vulnerable_code_not_in_execute_path (unimported transitive dependency with no imported parent callers)",
-      "original_severity": "Medium",
-      "effective_severity": "Low"
+      "reachability": "reachable",
+      "vex_status": "affected",
+      "vex_justification": "Transitively reachable via imported package 'typescript-eslint'.",
+      "occurrence_count": 1,
+      "component": "root"
+    },
+    {
+      "id": "INJ-001",
+      "domain": "INJ",
+      "severity": "Low",
+      "title": "Depending on the context, user control data in `Object.assign` can cause web response to include data that it should not have or can lead to a mass assignment v",
+      "evidence": [
+        {
+          "file": "libs/utility/src/security/user.ts",
+          "line": 28,
+          "snippet": "Object.assign(user, JSON.parse(json)); // Use this syntax to start with a User object so its methods are available."
+        }
+      ],
+      "impact": "Depending on the context, user control data in `Object.assign` can cause web response to include data that it should not have or can lead to a mass assignment vulnerability. CWE: CWE-601",
+      "recommendation": "Follow Semgrep rule guidance for javascript.lang.security.insecure-object-assign.insecure-object-assign: https://cheatsheetseries.owasp.org/cheatsheets/Mass_Assignment_Cheat_Sheet.html",
+      "source": "semgrep",
+      "rule_id": "javascript.lang.security.insecure-object-assign.insecure-object-assign",
+      "raw_severity": "Medium",
+      "severity_context": "Generic Object.assign audit rule; capped at Low pending untrusted-source confirmation.",
+      "cwe": [
+        "CWE-601"
+      ],
+      "occurrence_count": 1,
+      "component": "libs"
     }
   ],
   "fixed": [
@@ -630,7 +584,7 @@
     {
       "id": "cicd",
       "status": "analyzed",
-      "note": "Reviewed 8 GitHub workflow file(s) under .github/workflows; 1 supply-chain/workflow finding(s) from scanners.",
+      "note": "Reviewed 11 GitHub workflow file(s) under .github/workflows; 1 supply-chain/workflow finding(s) from scanners.",
       "finding_ids": [
         "CICD-001"
       ],
@@ -639,16 +593,13 @@
     {
       "id": "zero-trust",
       "status": "analyzed",
-      "note": "Mapped 8 Critical/High/Medium finding(s) to Verify Explicitly / Least Privilege / Assume Breach themes from scanner output.",
+      "note": "Mapped 5 Critical/High/Medium finding(s) to Verify Explicitly / Least Privilege / Assume Breach themes from scanner output.",
       "finding_ids": [
         "CICD-001",
         "CONFIG-001",
-        "DEPS-004",
         "DEPS-005",
-        "INFRA-001",
-        "INFRA-002",
-        "INFRA-003",
-        "INFRA-004"
+        "DEPS-006",
+        "INFRA-001"
       ],
       "evidence": []
     },
@@ -692,7 +643,7 @@
     {
       "id": "injection",
       "status": "analyzed",
-      "note": "Semgrep 1.184.0 ran with 34 result(s). scanned 662 path(s). 1 injection-domain finding(s) promoted.",
+      "note": "Semgrep 1.184.0 ran with 34 result(s). scanned 666 path(s). 1 injection-domain finding(s) promoted.",
       "finding_ids": [
         "INJ-001"
       ],
@@ -743,18 +694,11 @@
     {
       "id": "code-scanning",
       "status": "analyzed",
-      "note": "Semgrep 1.184.0 ran with 34 result(s). scanned 662 path(s). Public proxy for GitHub code-scanning until #96. GitHub's own alert list was not read (code-scanning: HTTP 403 or unavailable). This is a coverage gap for alert contents, not proof that SAST is absent. In-repo SAST evidence: Sonar (workflow .github/workflows/analysis.yml:64); Trivy (workflow .github/workflows/analysis.yml:106); CodeQL (GitHub code scanning default setup (dynamic/github-code-scanning/codeql); not stored in the repository).",
+      "note": "Semgrep 1.184.0 ran with 34 result(s). scanned 666 path(s). Public proxy for GitHub code-scanning until #96. GitHub's own alert list was not read (code-scanning: HTTP 403 or unavailable). This is a coverage gap for alert contents, not proof that SAST is absent. In-repo SAST evidence: Sonar (workflow .github/workflows/analysis.yml:64); Trivy (workflow .github/workflows/analysis.yml:106); CodeQL (GitHub code scanning default setup (dynamic/github-code-scanning/codeql); not stored in the repository).",
       "finding_ids": [
         "CICD-001",
         "CONFIG-001",
         "INFRA-001",
-        "INFRA-002",
-        "INFRA-003",
-        "INFRA-004",
-        "INFRA-005",
-        "INFRA-006",
-        "INFRA-007",
-        "INFRA-008",
         "INJ-001"
       ],
       "evidence": []
@@ -774,42 +718,37 @@
     {
       "id": "dependabot",
       "status": "analyzed",
-      "note": "osv-scanner osv-scanner ran with 5 result(s). 5 advisory hit(s). Trivy 0.76.1 ran with 0 result(s). 0 vuln(s), 0 misconfig(s). Public proxy for Dependabot until #96. GitHub's own alert list was not read (403/unavailable).",
+      "note": "osv-scanner osv-scanner ran with 9 result(s). 9 advisory hit(s). Trivy 0.76.1 ran with 0 result(s). 0 vuln(s), 0 misconfig(s). Public proxy for Dependabot until #96. GitHub's own alert list was not read (403/unavailable).",
       "finding_ids": [
-        "DEPS-004",
         "DEPS-005",
+        "DEPS-006",
         "DEPS-001",
         "DEPS-002",
-        "DEPS-003"
+        "DEPS-004",
+        "DEPS-007"
       ],
       "evidence": []
     },
     {
       "id": "dependencies",
       "status": "analyzed",
-      "note": "osv-scanner osv-scanner ran with 5 result(s). 5 advisory hit(s). Trivy 0.76.1 ran with 0 result(s). 0 vuln(s), 0 misconfig(s). 5 open dependency finding(s) after dedupe (0 runtime, 5 development-only; development-only are listed but excluded from the main score).",
+      "note": "osv-scanner osv-scanner ran with 9 result(s). 9 advisory hit(s). Trivy 0.76.1 ran with 0 result(s). 0 vuln(s), 0 misconfig(s). 6 open dependency finding(s) after dedupe (0 runtime, 6 development-only; development-only are listed but excluded from the main score).",
       "finding_ids": [
-        "DEPS-004",
         "DEPS-005",
+        "DEPS-006",
         "DEPS-001",
         "DEPS-002",
-        "DEPS-003"
+        "DEPS-004",
+        "DEPS-007"
       ],
       "evidence": []
     },
     {
       "id": "containers-iac",
       "status": "analyzed",
-      "note": "Trivy 0.76.1 ran with 0 result(s). 0 vuln(s), 0 misconfig(s). 8 IaC/container finding(s).",
+      "note": "Trivy 0.76.1 ran with 0 result(s). 0 vuln(s), 0 misconfig(s). 1 IaC/container finding(s).",
       "finding_ids": [
-        "INFRA-001",
-        "INFRA-002",
-        "INFRA-003",
-        "INFRA-004",
-        "INFRA-005",
-        "INFRA-006",
-        "INFRA-007",
-        "INFRA-008"
+        "INFRA-001"
       ],
       "evidence": []
     },
@@ -836,7 +775,7 @@
     {
       "id": "stack",
       "status": "analyzed",
-      "note": "Stack from public manifests: engines={\"node\": \">=26.0.0 || ^24.15.0 || ^22.22.3\"}; renovate=yes; 8 workflow file(s).",
+      "note": "Stack from public manifests: engines={\"node\": \">=26.0.0 || ^24.15.0 || ^22.22.3\"}; renovate=yes; 11 workflow file(s).",
       "finding_ids": [],
       "evidence": [
         {
@@ -855,7 +794,7 @@
       "ok": true,
       "version": "1.184.0",
       "count": 34,
-      "detail": "scanned 662 path(s)"
+      "detail": "scanned 666 path(s)"
     },
     "gitleaks": {
       "ok": true,
@@ -866,8 +805,8 @@
     "osv-scanner": {
       "ok": true,
       "version": "osv-scanner",
-      "count": 5,
-      "detail": "5 advisory hit(s)"
+      "count": 9,
+      "detail": "9 advisory hit(s)"
     },
     "trivy": {
       "ok": true,

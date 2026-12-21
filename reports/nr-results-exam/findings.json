@@ -77,9 +77,9 @@
     ]
   },
   "vex_summary": {
-    "total_dependency_findings": 7,
-    "reachable_findings": 6,
-    "unreachable_findings": 1,
+    "total_dependency_findings": 11,
+    "reachable_findings": 9,
+    "unreachable_findings": 2,
     "unassessed_findings": 0,
     "reachable_packages": [
       "cross-spawn",
@@ -103,34 +103,7 @@
           "file": "backend/package-lock.json",
           "line": 968,
           "snippet": "\"node_modules/cross-spawn\": {"
-        }
-      ],
-      "impact": "cross-spawn: Command injection on Windows when spawning batch files CWE: CWE-78 Aliases: CVE-2026-137199.",
-      "recommendation": "Upgrade cross-spawn from 7.0.6 to a patched release per GHSA-ghv9-86vm-4v8m.",
-      "source": "osv-scanner",
-      "package": "cross-spawn",
-      "dependency_scope": "development",
-      "advisory_ids": [
-        "GHSA-ghv9-86vm-4v8m",
-        "CVE-2026-137199"
-      ],
-      "cwe": [
-        "CWE-78"
-      ],
-      "owasp": [
-        "A03 Injection"
-      ],
-      "component": "backend",
-      "reachability": "reachable",
-      "vex_status": "affected",
-      "vex_justification": "Transitively reachable via imported package 'eslint'."
-    },
-    {
-      "id": "DEPS-007",
-      "domain": "DEPS",
-      "severity": "Critical",
-      "title": "cross-spawn 7.0.6 affected by GHSA-ghv9-86vm-4v8m",
-      "evidence": [
+        },
         {
           "file": "frontend/package-lock.json",
           "line": 2710,
@@ -152,13 +125,117 @@
       "owasp": [
         "A03 Injection"
       ],
-      "component": "frontend",
       "reachability": "reachable",
       "vex_status": "affected",
-      "vex_justification": "Transitively reachable via imported package 'eslint'."
+      "vex_justification": "Transitively reachable via imported package 'eslint'.",
+      "occurrence_count": 2,
+      "component": "frontend"
+    },
+    {
+      "id": "DEPS-002",
+      "domain": "DEPS",
+      "severity": "High",
+      "title": "cross-spawn 7.0.6 affected by GHSA-m6qr-m48x-3xhh",
+      "evidence": [
+        {
+          "file": "backend/package-lock.json",
+          "line": 968,
+          "snippet": "\"node_modules/cross-spawn\": {"
+        },
+        {
+          "file": "frontend/package-lock.json",
+          "line": 2710,
+          "snippet": "\"node_modules/cross-spawn\": {"
+        }
+      ],
+      "impact": "cross-spawn: Argument injection on Windows via backslashes before a double quote CWE: CWE-88 Aliases: CVE-2026-137198.",
+      "recommendation": "Upgrade cross-spawn from 7.0.6 to a patched release per GHSA-m6qr-m48x-3xhh.",
+      "source": "osv-scanner",
+      "package": "cross-spawn",
+      "dependency_scope": "development",
+      "advisory_ids": [
+        "GHSA-m6qr-m48x-3xhh",
+        "CVE-2026-137198"
+      ],
+      "cwe": [
+        "CWE-88"
+      ],
+      "reachability": "reachable",
+      "vex_status": "affected",
+      "vex_justification": "Transitively reachable via imported package 'eslint'.",
+      "occurrence_count": 2,
+      "component": "frontend"
     },
     {
       "id": "DEPS-003",
+      "domain": "DEPS",
+      "severity": "High",
+      "title": "cross-spawn 7.0.6 affected by GHSA-w3gc-668g-rf8f",
+      "evidence": [
+        {
+          "file": "backend/package-lock.json",
+          "line": 968,
+          "snippet": "\"node_modules/cross-spawn\": {"
+        },
+        {
+          "file": "frontend/package-lock.json",
+          "line": 2710,
+          "snippet": "\"node_modules/cross-spawn\": {"
+        }
+      ],
+      "impact": "cross-spawn: Command injection on Windows when the command is not a plain program name or path CWE: CWE-78 Aliases: CVE-2026-137197.",
+      "recommendation": "Upgrade cross-spawn from 7.0.6 to a patched release per GHSA-w3gc-668g-rf8f.",
+      "source": "osv-scanner",
+      "package": "cross-spawn",
+      "dependency_scope": "development",
+      "advisory_ids": [
+        "GHSA-w3gc-668g-rf8f",
+        "CVE-2026-137197"
+      ],
+      "cwe": [
+        "CWE-78"
+      ],
+      "owasp": [
+        "A03 Injection"
+      ],
+      "reachability": "reachable",
+      "vex_status": "affected",
+      "vex_justification": "Transitively reachable via imported package 'eslint'.",
+      "occurrence_count": 2,
+      "component": "frontend"
+    },
+    {
+      "id": "DEPS-006",
+      "domain": "DEPS",
+      "severity": "Medium",
+      "title": "minimatch 10.2.6 affected by GHSA-c859-jr93-m5j4",
+      "evidence": [
+        {
+          "file": "backend/package-lock.json",
+          "line": 1856,
+          "snippet": "\"node_modules/glob/node_modules/minimatch\": {"
+        }
+      ],
+      "impact": "minimatch: minimatch.escape() output matches more or less than the literal input CWE: CWE-116 Aliases: CVE-2026-140006.",
+      "recommendation": "Upgrade minimatch from 10.2.6 to a patched release per GHSA-c859-jr93-m5j4.",
+      "source": "osv-scanner",
+      "package": "minimatch",
+      "dependency_scope": "development",
+      "advisory_ids": [
+        "GHSA-c859-jr93-m5j4",
+        "CVE-2026-140006"
+      ],
+      "cwe": [
+        "CWE-116"
+      ],
+      "reachability": "reachable",
+      "vex_status": "affected",
+      "vex_justification": "Transitively reachable via imported package 'typescript-eslint'.",
+      "occurrence_count": 1,
+      "component": "backend"
+    },
+    {
+      "id": "DEPS-007",
       "domain": "DEPS",
       "severity": "Medium",
       "title": "minimatch 10.2.6 affected by GHSA-g3hv-75wg-m249",
@@ -181,13 +258,14 @@
       "cwe": [
         "CWE-405"
       ],
-      "component": "backend",
       "reachability": "reachable",
       "vex_status": "affected",
-      "vex_justification": "Transitively reachable via imported package 'eslint'."
+      "vex_justification": "Transitively reachable via imported package 'typescript-eslint'.",
+      "occurrence_count": 1,
+      "component": "backend"
     },
     {
-      "id": "DEPS-004",
+      "id": "DEPS-009",
       "domain": "DEPS",
       "severity": "Medium",
       "title": "stream-json 1.9.1 affected by GHSA-528h-pc64-c93x",
@@ -210,13 +288,14 @@
       "cwe": [
         "CWE-407"
       ],
-      "component": "backend",
       "reachability": "reachable",
       "vex_status": "affected",
-      "vex_justification": "Transitively reachable via imported package 'minio'."
+      "vex_justification": "Transitively reachable via imported package 'minio'.",
+      "occurrence_count": 1,
+      "component": "backend"
     },
     {
-      "id": "DEPS-005",
+      "id": "DEPS-010",
       "domain": "DEPS",
       "severity": "Medium",
       "title": "stream-json 1.9.1 affected by GHSA-hqr4-qq8f-hg3x",
@@ -239,13 +318,14 @@
       "cwe": [
         "CWE-407"
       ],
-      "component": "backend",
       "reachability": "reachable",
       "vex_status": "affected",
-      "vex_justification": "Transitively reachable via imported package 'minio'."
+      "vex_justification": "Transitively reachable via imported package 'minio'.",
+      "occurrence_count": 1,
+      "component": "backend"
     },
     {
-      "id": "DEPS-006",
+      "id": "DEPS-011",
       "domain": "DEPS",
       "severity": "Medium",
       "title": "stream-json 1.9.1 affected by GHSA-mjw6-4jj6-33hc",
@@ -271,10 +351,11 @@
       "owasp": [
         "A08 Software and Data Integrity Failures"
       ],
-      "component": "backend",
       "reachability": "reachable",
       "vex_status": "affected",
-      "vex_justification": "Transitively reachable via imported package 'minio'."
+      "vex_justification": "Transitively reachable via imported package 'minio'.",
+      "occurrence_count": 1,
+      "component": "backend"
     },
     {
       "id": "INFRA-002",
@@ -291,9 +372,11 @@
       "impact": "In Kubernetes, each pod runs in its own isolated environment with its own set of security policies. However, certain container images may contain `setuid` or `setgid` binaries that could allow an attacker to perform privilege escalation and CWE: CWE-732",
       "recommendation": "Follow Semgrep rule guidance for yaml.kubernetes.security.allow-privilege-escalation-no-securitycontext.allow-privilege-escalation-no-securitycontext: https://kubernetes.io/docs/concepts/policy/pod-security-policy/#privilege-escalation",
       "source": "semgrep",
+      "rule_id": "yaml.kubernetes.security.allow-privilege-escalation-no-securitycontext.allow-privilege-escalation-no-securitycontext",
       "cwe": [
         "CWE-732"
       ],
+      "occurrence_count": 1,
       "component": "backend"
     },
     {
@@ -311,37 +394,77 @@
       "impact": "In Kubernetes, each pod runs in its own isolated environment with its own set of security policies. However, certain container images may contain `setuid` or `setgid` binaries that could allow an attacker to perform privilege escalation and CWE: CWE-732",
       "recommendation": "Follow Semgrep rule guidance for yaml.kubernetes.security.allow-privilege-escalation.allow-privilege-escalation: https://kubernetes.io/docs/concepts/policy/pod-security-policy/#privilege-escalation",
       "source": "semgrep",
+      "rule_id": "yaml.kubernetes.security.allow-privilege-escalation.allow-privilege-escalation",
       "cwe": [
         "CWE-732"
       ],
+      "occurrence_count": 1,
       "component": "frontend"
     },
     {
-      "id": "INJ-002",
+      "id": "INJ-001",
       "domain": "INJ",
       "severity": "Medium",
+      "title": "`backendCoverage.replace` method will only replace the first occurrence when used with a string argument ('%'). If this method is used for escaping of dangerous",
+      "evidence": [
+        {
+          "file": "scripts/generate-security-report.js",
+          "line": 416,
+          "snippet": "backendCoverage: backendCoverage.replace('%', ''),"
+        },
+        {
+          "file": "scripts/generate-security-report.js",
+          "line": 417,
+          "snippet": "frontendCoverage: frontendCoverage.replace('%', ''),"
+        }
+      ],
+      "impact": "`backendCoverage.replace` method will only replace the first occurrence when used with a string argument ('%'). If this method is used for escaping of dangerous data then there is a possibility for a bypass. Try to use sanitization library  CWE: CWE-116",
+      "recommendation": "Follow Semgrep rule guidance for javascript.lang.security.audit.incomplete-sanitization.incomplete-sanitization: https://owasp.org/Top10/A03_2021-Injection",
+      "source": "semgrep",
+      "rule_id": "javascript.lang.security.audit.incomplete-sanitization.incomplete-sanitization",
+      "cwe": [
+        "CWE-116"
+      ],
+      "occurrence_count": 2,
+      "component": "root"
+    },
+    {
+      "id": "CONFIG-001",
+      "domain": "CONFIG",
+      "severity": "Low",
+      "title": "A CSRF middleware was not detected in your express application. Ensure you are either using one such as `csurf` or `csrf` (see rule references) and/or you are p",
+      "evidence": [
+        {
+          "file": "backend/index.js",
+          "line": 16,
+          "snippet": "const app = express();"
+        }
+      ],
+      "impact": "A CSRF middleware was not detected in your express application. Ensure you are either using one such as `csurf` or `csrf` (see rule references) and/or you are properly doing CSRF validation in your routes with a token or cookies. CWE: CWE-352 OWASP: A01 Broken Access Control",
+      "recommendation": "Follow Semgrep rule guidance for javascript.express.security.audit.express-check-csurf-middleware-usage.express-check-csurf-middleware-usage: https://www.npmjs.com/package/csurf",
+      "source": "semgrep",
+      "rule_id": "javascript.express.security.audit.express-check-csurf-middleware-usage.express-check-csurf-middleware-usage",
+      "severity_context": "Generic Express CSRF heuristic; capped at Low pending confirmation of API/stateless auth model.",
+      "cwe": [
+        "CWE-352"
+      ],
+      "owasp": [
+        "A01 Broken Access Control"
+      ],
+      "occurrence_count": 1,
+      "component": "backend"
+    },
+    {
+      "id": "CONFIG-002",
+      "domain": "CONFIG",
+      "severity": "Low",
       "title": "This tag is missing an 'integrity' subresource integrity attribute. The 'integrity' attribute allows for the browser to verify that externally hosted files (for",
       "evidence": [
         {
           "file": "scripts/dashboard-template.html",
           "line": 12,
           "snippet": "<link rel=\"stylesheet\" href=\"https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.1/css/all.min.css\">"
-        }
-      ],
-      "impact": "This tag is missing an 'integrity' subresource integrity attribute. The 'integrity' attribute allows for the browser to verify that externally hosted files (for example from a CDN) are delivered without unexpected manipulation. Without this CWE: CWE-353",
-      "recommendation": "Follow Semgrep rule guidance for html.security.audit.missing-integrity.missing-integrity: https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-353"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "INJ-003",
-      "domain": "INJ",
-      "severity": "Medium",
-      "title": "This tag is missing an 'integrity' subresource integrity attribute. The 'integrity' attribute allows for the browser to verify that externally hosted files (for",
-      "evidence": [
+        },
         {
           "file": "scripts/dashboard-template.html",
           "line": 15,
@@ -351,53 +474,53 @@
       "impact": "This tag is missing an 'integrity' subresource integrity attribute. The 'integrity' attribute allows for the browser to verify that externally hosted files (for example from a CDN) are delivered without unexpected manipulation. Without this CWE: CWE-353",
       "recommendation": "Follow Semgrep rule guidance for html.security.audit.missing-integrity.missing-integrity: https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures",
       "source": "semgrep",
+      "rule_id": "html.security.audit.missing-integrity.missing-integrity",
+      "raw_severity": "Medium",
+      "severity_context": "Generic SRI audit rule; capped at Low pending confirmation that external assets are untrusted.",
       "cwe": [
         "CWE-353"
       ],
+      "occurrence_count": 2,
       "component": "root"
     },
     {
-      "id": "INJ-004",
-      "domain": "INJ",
-      "severity": "Medium",
-      "title": "`backendCoverage.replace` method will only replace the first occurrence when used with a string argument ('%'). If this method is used for escaping of dangerous",
+      "id": "DEPS-004",
+      "domain": "DEPS",
+      "severity": "Low",
+      "title": "glob 13.0.7 affected by GHSA-c6wh-w8c3-cv3g",
       "evidence": [
         {
-          "file": "scripts/generate-security-report.js",
-          "line": 416,
-          "snippet": "backendCoverage: backendCoverage.replace('%', ''),"
+          "file": "backend/package-lock.json",
+          "line": 1825,
+          "snippet": "\"node_modules/glob\": {"
         }
       ],
-      "impact": "`backendCoverage.replace` method will only replace the first occurrence when used with a string argument ('%'). If this method is used for escaping of dangerous data then there is a possibility for a bypass. Try to use sanitization library  CWE: CWE-116",
-      "recommendation": "Follow Semgrep rule guidance for javascript.lang.security.audit.incomplete-sanitization.incomplete-sanitization: https://owasp.org/Top10/A03_2021-Injection",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-116"
+      "impact": "Glob: Absolute `ignore` pattern silently bypassed when `root`/`cwd` path contains braces CWE: CWE-20, CWE-693 Aliases: CVE-2026-144291.",
+      "recommendation": "Upgrade glob from 13.0.7 to a patched release per GHSA-c6wh-w8c3-cv3g.",
+      "source": "osv-scanner",
+      "package": "glob",
+      "dependency_scope": "development",
+      "advisory_ids": [
+        "GHSA-c6wh-w8c3-cv3g",
+        "CVE-2026-144291"
       ],
-      "component": "root"
+      "cwe": [
+        "CWE-20",
+        "CWE-693"
+      ],
+      "owasp": [
+        "A03 Injection"
+      ],
+      "reachability": "unreachable",
+      "vex_status": "not_affected",
+      "vex_justification": "vulnerable_code_not_in_execute_path (unimported transitive dependency with no imported parent callers)",
+      "original_severity": "Medium",
+      "effective_severity": "Low",
+      "occurrence_count": 1,
+      "component": "backend"
     },
     {
-      "id": "INJ-005",
-      "domain": "INJ",
-      "severity": "Medium",
-      "title": "`frontendCoverage.replace` method will only replace the first occurrence when used with a string argument ('%'). If this method is used for escaping of dangerou",
-      "evidence": [
-        {
-          "file": "scripts/generate-security-report.js",
-          "line": 417,
-          "snippet": "frontendCoverage: frontendCoverage.replace('%', ''),"
-        }
-      ],
-      "impact": "`frontendCoverage.replace` method will only replace the first occurrence when used with a string argument ('%'). If this method is used for escaping of dangerous data then there is a possibility for a bypass. Try to use sanitization library CWE: CWE-116",
-      "recommendation": "Follow Semgrep rule guidance for javascript.lang.security.audit.incomplete-sanitization.incomplete-sanitization: https://owasp.org/Top10/A03_2021-Injection",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-116"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "DEPS-002",
+      "id": "DEPS-005",
       "domain": "DEPS",
       "severity": "Low",
       "title": "glob 13.0.7 affected by GHSA-qxr8-q827-836c",
@@ -425,12 +548,51 @@
       "owasp": [
         "A04 Insecure Design"
       ],
-      "component": "backend",
       "reachability": "unreachable",
       "vex_status": "not_affected",
       "vex_justification": "vulnerable_code_not_in_execute_path (unimported transitive dependency with no imported parent callers)",
       "original_severity": "Medium",
-      "effective_severity": "Low"
+      "effective_severity": "Low",
+      "occurrence_count": 1,
+      "component": "backend"
+    },
+    {
+      "id": "DEPS-008",
+      "domain": "DEPS",
+      "severity": "Low",
+      "title": "minimatch 11.0.9 affected by GHSA-3924-r96c-gp9w",
+      "evidence": [
+        {
+          "file": "backend/package-lock.json",
+          "line": 1856,
+          "snippet": "\"node_modules/glob/node_modules/minimatch\": {"
+        },
+        {
+          "file": "frontend/package-lock.json",
+          "line": 4270,
+          "snippet": "\"node_modules/minimatch\": {"
+        }
+      ],
+      "impact": "minimatch: Proto Key Bypasses Cache-Key Weighting in minimatch's Shared Matcher Cache CWE: CWE-1321 Aliases: CVE-2026-141514.",
+      "recommendation": "Upgrade minimatch from 11.0.9 to a patched release per GHSA-3924-r96c-gp9w.",
+      "source": "osv-scanner",
+      "package": "minimatch",
+      "dependency_scope": "development",
+      "advisory_ids": [
+        "GHSA-3924-r96c-gp9w",
+        "CVE-2026-141514"
+      ],
+      "cwe": [
+        "CWE-1321"
+      ],
+      "owasp": [
+        "A08 Software and Data Integrity Failures"
+      ],
+      "reachability": "reachable",
+      "vex_status": "affected",
+      "vex_justification": "Transitively reachable via imported package 'typescript-eslint'.",
+      "occurrence_count": 2,
+      "component": "frontend"
     },
     {
       "id": "INFRA-001",
@@ -442,22 +604,7 @@
           "file": "backend/openshift.deploy.yml",
           "line": 85,
           "snippet": "spec:"
-        }
-      ],
-      "impact": "When running containers in Kubernetes, it's important to ensure that they  are properly secured to prevent privilege escalation attacks.  One potential vulnerability is when a container is allowed to run  applications as the root user, whic CWE: CWE-250",
-      "recommendation": "Follow Semgrep rule guidance for yaml.kubernetes.security.run-as-non-root.run-as-non-root: https://kubernetes.io/blog/2016/08/security-best-practices-kubernetes-deployment/",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-250"
-      ],
-      "component": "backend"
-    },
-    {
-      "id": "INFRA-003",
-      "domain": "INFRA",
-      "severity": "Low",
-      "title": "When running containers in Kubernetes, it's important to ensure that they  are properly secured to prevent privilege escalation attacks.  One potential vulnerab",
-      "evidence": [
+        },
         {
           "file": "frontend/openshift.deploy.yml",
           "line": 74,
@@ -467,33 +614,12 @@
       "impact": "When running containers in Kubernetes, it's important to ensure that they  are properly secured to prevent privilege escalation attacks.  One potential vulnerability is when a container is allowed to run  applications as the root user, whic CWE: CWE-250",
       "recommendation": "Follow Semgrep rule guidance for yaml.kubernetes.security.run-as-non-root.run-as-non-root: https://kubernetes.io/blog/2016/08/security-best-practices-kubernetes-deployment/",
       "source": "semgrep",
+      "rule_id": "yaml.kubernetes.security.run-as-non-root.run-as-non-root",
       "cwe": [
         "CWE-250"
       ],
+      "occurrence_count": 2,
       "component": "frontend"
-    },
-    {
-      "id": "INJ-001",
-      "domain": "INJ",
-      "severity": "Low",
-      "title": "A CSRF middleware was not detected in your express application. Ensure you are either using one such as `csurf` or `csrf` (see rule references) and/or you are p",
-      "evidence": [
-        {
-          "file": "backend/index.js",
-          "line": 16,
-          "snippet": "const app = express();"
-        }
-      ],
-      "impact": "A CSRF middleware was not detected in your express application. Ensure you are either using one such as `csurf` or `csrf` (see rule references) and/or you are properly doing CSRF validation in your routes with a token or cookies. CWE: CWE-352 OWASP: A01 Broken Access Control",
-      "recommendation": "Follow Semgrep rule guidance for javascript.express.security.audit.express-check-csurf-middleware-usage.express-check-csurf-middleware-usage: https://www.npmjs.com/package/csurf",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-352"
-      ],
-      "owasp": [
-        "A01 Broken Access Control"
-      ],
-      "component": "backend"
     }
   ],
   "fixed": [],
@@ -538,13 +664,13 @@
       "note": "Mapped 8 Critical/High/Medium finding(s) to Verify Explicitly / Least Privilege / Assume Breach themes from scanner output.",
       "finding_ids": [
         "DEPS-001",
-        "DEPS-007",
+        "DEPS-002",
         "DEPS-003",
-        "DEPS-004",
-        "DEPS-005",
         "DEPS-006",
-        "INFRA-002",
-        "INFRA-004"
+        "DEPS-007",
+        "DEPS-009",
+        "DEPS-010",
+        "DEPS-011"
       ],
       "evidence": []
     },
@@ -579,12 +705,8 @@
     {
       "id": "injection",
       "status": "analyzed",
-      "note": "Semgrep 1.184.0 ran with 28 result(s). scanned 172 path(s). 5 injection-domain finding(s) promoted.",
+      "note": "Semgrep 1.184.0 ran with 28 result(s). scanned 172 path(s). 1 injection-domain finding(s) promoted.",
       "finding_ids": [
-        "INJ-002",
-        "INJ-003",
-        "INJ-004",
-        "INJ-005",
         "INJ-001"
       ],
       "evidence": []
@@ -592,14 +714,12 @@
     {
       "id": "configuration",
       "status": "analyzed",
-      "note": "Configuration findings from scanners: 0. Public manifests reviewed for CORS/debug/TLS defaults where cited.",
-      "finding_ids": [],
-      "evidence": [
-        {
-          "file": "README.md",
-          "line": 1
-        }
-      ]
+      "note": "Configuration findings from scanners: 2. Public manifests reviewed for CORS/debug/TLS defaults where cited.",
+      "finding_ids": [
+        "CONFIG-001",
+        "CONFIG-002"
+      ],
+      "evidence": []
     },
     {
       "id": "cryptography",
@@ -644,13 +764,10 @@
       "finding_ids": [
         "INFRA-002",
         "INFRA-004",
-        "INJ-002",
-        "INJ-003",
-        "INJ-004",
-        "INJ-005",
-        "INFRA-001",
-        "INFRA-003",
-        "INJ-001"
+        "INJ-001",
+        "CONFIG-001",
+        "CONFIG-002",
+        "INFRA-001"
       ],
       "evidence": []
     },
@@ -669,42 +786,49 @@
     {
       "id": "dependabot",
       "status": "analyzed",
-      "note": "osv-scanner osv-scanner ran with 7 result(s). 7 advisory hit(s). Trivy 0.76.1 ran with 3 result(s). 3 vuln(s), 0 misconfig(s). Public proxy for Dependabot until #96. GitHub's own alert list was not read (403/unavailable).",
+      "note": "osv-scanner osv-scanner ran with 15 result(s). 15 advisory hit(s). Trivy 0.76.1 ran with 3 result(s). 3 vuln(s), 0 misconfig(s). Public proxy for Dependabot until #96. GitHub's own alert list was not read (403/unavailable).",
       "finding_ids": [
         "DEPS-001",
-        "DEPS-007",
+        "DEPS-002",
         "DEPS-003",
+        "DEPS-006",
+        "DEPS-007",
+        "DEPS-009",
+        "DEPS-010",
+        "DEPS-011",
         "DEPS-004",
         "DEPS-005",
-        "DEPS-006",
-        "DEPS-002"
+        "DEPS-008"
       ],
       "evidence": []
     },
     {
       "id": "dependencies",
       "status": "analyzed",
-      "note": "osv-scanner osv-scanner ran with 7 result(s). 7 advisory hit(s). Trivy 0.76.1 ran with 3 result(s). 3 vuln(s), 0 misconfig(s). 7 open dependency finding(s) after dedupe (3 runtime, 4 development-only; development-only are listed but excluded from the main score).",
+      "note": "osv-scanner osv-scanner ran with 15 result(s). 15 advisory hit(s). Trivy 0.76.1 ran with 3 result(s). 3 vuln(s), 0 misconfig(s). 11 open dependency finding(s) after dedupe (3 runtime, 8 development-only; development-only are listed but excluded from the main score).",
       "finding_ids": [
         "DEPS-001",
-        "DEPS-007",
+        "DEPS-002",
         "DEPS-003",
+        "DEPS-006",
+        "DEPS-007",
+        "DEPS-009",
+        "DEPS-010",
+        "DEPS-011",
         "DEPS-004",
         "DEPS-005",
-        "DEPS-006",
-        "DEPS-002"
+        "DEPS-008"
       ],
       "evidence": []
     },
     {
       "id": "containers-iac",
       "status": "analyzed",
-      "note": "Trivy 0.76.1 ran with 3 result(s). 3 vuln(s), 0 misconfig(s). 4 IaC/container finding(s).",
+      "note": "Trivy 0.76.1 ran with 3 result(s). 3 vuln(s), 0 misconfig(s). 3 IaC/container finding(s).",
       "finding_ids": [
         "INFRA-002",
         "INFRA-004",
-        "INFRA-001",
-        "INFRA-003"
+        "INFRA-001"
       ],
       "evidence": []
     },
@@ -749,8 +873,8 @@
     "osv-scanner": {
       "ok": true,
       "version": "osv-scanner",
-      "count": 7,
-      "detail": "7 advisory hit(s)"
+      "count": 15,
+      "detail": "15 advisory hit(s)"
     },
     "trivy": {
       "ok": true,
@@ -762,13 +886,13 @@
       "ok": false,
       "version": "unknown",
       "count": 0,
-      "detail": "WARN: dependabot unavailable: gh: Resource not accessible by integration (HTTP 403)"
+      "detail": "WARN: dependabot unavailable: gh: Dependabot alerts are not available for archived repositories. (HTTP 403)"
     },
     "code-scanning": {
       "ok": false,
       "version": "unknown",
       "count": 0,
-      "detail": "WARN: code-scanning unavailable: gh: Resource not accessible by integration (HTTP 403)"
+      "detail": "WARN: code-scanning unavailable: gh: Code scanning is not enabled for this repository. Please enable code scanning in the repository settings. (HTTP 403)"
     },
     "secret-scanning": {
       "ok": false,
