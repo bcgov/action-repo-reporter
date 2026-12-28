@@ -121,6 +121,7 @@ jobs:
     # A called workflow cannot exceed the caller; match generate-reports.yml.
     permissions:
       actions: read
+      checks: read
       contents: write
       issues: write
       models: read
