@@ -28,6 +28,7 @@ enables annotation inspection for ``[builder:*]`` markers).
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import datetime as dt
 import json
 import os
@@ -217,7 +218,7 @@ def parse_builder_log(log_text: str) -> dict[str, Any]:
                         "outcome": fields.get("outcome", ""),
                         "conclusion": fields.get("conclusion", ""),
                     }
-            if aid and aid == upload_action_id:
+            if in_upload_sboms and (upload_action_id is None or aid == upload_action_id):
                 in_upload_sboms = False
                 upload_action_id = None
             continue
@@ -390,26 +391,36 @@ def measure_repo(
         if oldest_in_page is None or oldest_in_page >= cutoff:
             result["runs_truncated"] = True
 
+    recent_runs: list[dict[str, Any]] = []
     for run in runs:
         if not isinstance(run, dict):
             continue
         created_at = parse_iso_timestamp(run.get("created_at") or run.get("updated_at"))
         if created_at is not None and created_at < cutoff:
             continue
-        run_id = run.get("id")
-        if not isinstance(run_id, int):
+        if not isinstance(run.get("id"), int):
             continue
-        result["runs_scanned"] += 1
+        recent_runs.append(run)
 
+    result["runs_scanned"] = len(recent_runs)
+
+    def _fetch_run_bundle(run: dict[str, Any]) -> dict[str, Any]:
+        run_id: int = run["id"]
+        bundle: dict[str, Any] = {
+            "run_id": run_id,
+            "pushed_entries": [],
+            "artifacts": [],
+            "artifacts_error": False,
+            "errors": [],
+            "log_errors": 0,
+        }
         try:
             jobs_payload = fetcher(f"/repos/{repo}/actions/runs/{run_id}/jobs?per_page=100")
         except RuntimeError as exc:
-            result["errors"].append(f"run {run_id} jobs: {exc}")
-            continue
+            bundle["errors"].append(f"run {run_id} jobs: {exc}")
+            return bundle
 
         jobs = (jobs_payload or {}).get("jobs") or []
-        pushed_entries: list[dict[str, Any]] = []
-
         for job in jobs:
             if not isinstance(job, dict):
                 continue
@@ -418,7 +429,7 @@ def measure_repo(
 
             # Path A: internal steps directly present (synthetic / non-composite mocks).
             if _job_pushed_image_from_steps(steps):
-                pushed_entries.append(
+                bundle["pushed_entries"].append(
                     {
                         "job": job,
                         "from_log": False,
@@ -441,11 +452,11 @@ def measure_repo(
                 try:
                     log_text = log_fetcher(f"/repos/{repo}/actions/jobs/{job_id}/logs")
                 except RuntimeError:
-                    result["log_errors"] += 1
+                    bundle["log_errors"] += 1
                     continue
                 parsed = parse_builder_log(log_text)
                 if _job_pushed_image_from_log(parsed["steps"]):
-                    pushed_entries.append(
+                    bundle["pushed_entries"].append(
                         {
                             "job": job,
                             "from_log": True,
@@ -455,17 +466,31 @@ def measure_repo(
                         }
                     )
 
+        if bundle["pushed_entries"]:
+            try:
+                art_payload = fetcher(f"/repos/{repo}/actions/runs/{run_id}/artifacts?per_page=100")
+                bundle["artifacts"] = (art_payload or {}).get("artifacts") or []
+            except RuntimeError as exc:
+                bundle["artifacts_error"] = True
+                bundle["errors"].append(f"run {run_id} artifacts: {exc}")
+
+        return bundle
+
+    bundles: list[dict[str, Any]] = []
+    if recent_runs:
+        workers = min(8, len(recent_runs))
+        with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+            bundles = list(pool.map(_fetch_run_bundle, recent_runs))
+
+    for bundle in bundles:
+        run_id = bundle["run_id"]
+        result["errors"].extend(bundle["errors"])
+        result["log_errors"] += bundle["log_errors"]
+        pushed_entries = bundle["pushed_entries"]
+        artifacts = bundle["artifacts"]
+        artifacts_error = bundle["artifacts_error"]
         if not pushed_entries:
             continue
-
-        artifacts: list[dict[str, Any]] = []
-        artifacts_error = False
-        try:
-            art_payload = fetcher(f"/repos/{repo}/actions/runs/{run_id}/artifacts?per_page=100")
-            artifacts = (art_payload or {}).get("artifacts") or []
-        except RuntimeError as exc:
-            artifacts_error = True
-            result["errors"].append(f"run {run_id} artifacts: {exc}")
 
         for entry in pushed_entries:
             job = entry["job"]
