@@ -272,6 +272,79 @@ class MeasureSupplyChainTests(unittest.TestCase):
         self.assertIn("truncated at max-runs cap", md)
         self.assertIn("pre-#429", md)
 
+    def test_composite_action_job_parsed_from_logs(self):
+        """Matches real GitHub API shape (e.g. bcgov/nr-fom run 52282446273)."""
+        sample_log = "\n".join(
+            [
+                "2026-12-28T11:11:06.087Z ##[start-action display=Generate SBOM;id=__bcgov_actions.sbom]",
+                "2026-12-28T11:11:11.489Z \u2713 SBOMs generated successfully (CycloneDX and SPDX)",
+                "2026-12-28T11:11:11.490Z ##[end-action id=__bcgov_actions.sbom;outcome=success;conclusion=success;duration_ms=5400]",
+                "2026-12-28T11:11:11.491Z ##[start-action display=Upload SBOMs;id=__bcgov_actions.__actions_upload-artifact]",
+                "2026-12-28T11:11:11.496Z   name: sboms-public-1296",
+                "2026-12-28T11:11:12.727Z ##[end-action id=__bcgov_actions.__actions_upload-artifact;outcome=success;conclusion=success;duration_ms=1235]",
+                "2026-12-28T11:11:12.728Z ##[start-action display=Check attestation permissions;id=__bcgov_actions.attest_check]",
+                "2026-12-28T11:11:12.746Z ##[end-action id=__bcgov_actions.attest_check;outcome=success;conclusion=success;duration_ms=19]",
+                "2026-12-28T11:11:12.747Z ##[start-action display=Attest;id=__bcgov_actions.attest]",
+                "2026-12-28T11:11:14.666Z ##[end-action id=__bcgov_actions.attest;outcome=failure;conclusion=success;duration_ms=1918]",
+            ]
+        )
+        fetcher = _make_fetcher(
+            {
+                "/repos/bcgov/nr-fom/actions/runs?status=completed&per_page=100": {
+                    "workflow_runs": [{"id": 52282446273, "created_at": RECENT}]
+                },
+                "/repos/bcgov/nr-fom/actions/runs/52282446273/jobs?per_page=100": {
+                    "jobs": [
+                        {
+                            "id": 161685802137,
+                            "name": "Build (public)",
+                            "steps": [
+                                {"name": "Set up job", "conclusion": "success"},
+                                {
+                                    "name": "Run bcgov/actions/builder@4e1b94f9b87caa951ea18ff325024fd144b97c12",
+                                    "conclusion": "success",
+                                },
+                            ],
+                        }
+                    ]
+                },
+                "/repos/bcgov/nr-fom/actions/runs/52282446273/artifacts?per_page=100": {
+                    "artifacts": [
+                        {"name": "sboms-admin-1296", "expired": False},
+                        {"name": "sboms-public-1296", "expired": False},
+                    ]
+                },
+            }
+        )
+        log_fetcher = _make_fetcher({"/repos/bcgov/nr-fom/actions/jobs/161685802137/logs": sample_log})
+        res = msc.measure_repo("bcgov/nr-fom", fetcher, log_fetcher=log_fetcher, days=30, now=NOW)
+        self.assertEqual(res["pushed_jobs"], 1)
+        self.assertEqual(res["sbom_ok"], 1)
+        # True outcome=failure is detected even though conclusion=success under continue-on-error!
+        self.assertEqual(res["attestation_ok"], 0)
+        self.assertEqual(res["attestation_failed"], 1)
+        self.assertTrue(res["details"][0]["from_log"])
+        self.assertEqual(res["details"][0]["sbom_artifact_name"], "sboms-public-1296")
+
+    def test_single_job_fallback_does_not_accept_wrong_package_artifact(self):
+        fetcher = _make_fetcher(
+            {
+                "/repos/bcgov/nr-fom/actions/runs?status=completed&per_page=100": {
+                    "workflow_runs": [{"id": 108, "created_at": RECENT}]
+                },
+                "/repos/bcgov/nr-fom/actions/runs/108/jobs?per_page=100": {
+                    "jobs": [{"id": 210, "name": "build-backend", "steps": _builder_steps("backend")}]
+                },
+                "/repos/bcgov/nr-fom/actions/runs/108/artifacts?per_page=100": {
+                    "artifacts": [{"name": "sboms-frontend-main", "expired": False}]
+                },
+                "/repos/bcgov/nr-fom/check-runs/210/annotations?per_page=100": [],
+            }
+        )
+        res = msc.measure_repo("bcgov/nr-fom", fetcher, days=30, now=NOW)
+        self.assertEqual(res["sbom_ok"], 0)
+        self.assertEqual(res["sbom_missing"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()

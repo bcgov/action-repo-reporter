@@ -3,23 +3,27 @@
 
 Inspects recent completed GitHub Actions workflow runs for each repository and
 reports, per repository and overall:
-  - Denominator: builder jobs that actually pushed an image (reached the
-    ``Generate SBOM`` or ``Check attestation permissions`` steps without being
-    skipped, matching ``bcgov/actions/builder``).
-  - SBOM presence: runs with a non-expired ``sboms-*`` artifact (matched to the
-    job's sanitized package name when derivable) and no ``[builder:sbom-*]``
-    failure annotation.
-  - Attestation success: jobs where ``Attest`` concluded ``success`` and no
-    ``[builder:attestation-*]`` failure/skip annotation is present.
+  - Denominator: ``bcgov/actions/builder`` jobs that actually pushed an image
+    (reached the internal ``Generate SBOM`` or ``Check attestation permissions``
+    composite-action steps without being skipped).
+  - SBOM presence: runs with a non-expired ``sboms-*`` artifact matching the
+    job's uploaded artifact name (or sanitized package prefix) and no
+    ``[builder:sbom-*]`` failure annotation or failed upload ``outcome``.
+  - Attestation success: jobs where the internal ``Attest`` step reported
+    ``outcome=success`` and no ``[builder:attestation-*]`` failure/skip
+    annotation is present.
 
-Caveat: on pre-``bcgov/actions#429`` runs where ``continue-on-error: true`` is
-set without the ``Check SBOM and attestation`` annotation step, GitHub's jobs
-API reports failed in-step commands as ``conclusion: "success"``; those runs
-are flagged in notes so the measurement never overstates certainty.
+Why job logs are parsed: GitHub's ``/actions/runs/{run_id}/jobs`` API exposes
+only the outer composite-action step (``Run bcgov/actions/builder@...``), not
+its internal steps. GitHub's ``/actions/jobs/{job_id}/logs`` endpoint emits
+``##[start-action display=...;id=...]`` and
+``##[end-action id=...;outcome=...;conclusion=...]`` lines for every internal
+composite step — including the true ``outcome`` even under
+``continue-on-error: true``.
 
 Stdlib only. Requires a token in ``GITHUB_TOKEN`` or ``GH_TOKEN`` for live API
-queries (public repos only need ``actions: read``; ``checks: read`` enables
-annotation inspection for ``[builder:*]`` markers).
+queries (``actions: read`` reads runs/jobs/artifacts/logs; ``checks: read``
+enables annotation inspection for ``[builder:*]`` markers).
 """
 from __future__ import annotations
 
@@ -46,7 +50,14 @@ DEFAULT_CANARY_REPOS: tuple[str, ...] = (
     "bcgov/nr-epd-organics-info",
 )
 
+BUILDER_STEP_RE = re.compile(r"bcgov/actions/builder(?:@|$|\s)")
+ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
+LOG_PREFIX_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z\s?")
+START_ACTION_RE = re.compile(r"^##\[start-action\s+([^\]]+)\]$")
+END_ACTION_RE = re.compile(r"^##\[end-action\s+([^\]]+)\]$")
+ARTIFACT_NAME_RE = re.compile(r"^\s*name:\s*(sboms-[^\s]+)\s*$")
 BUILD_AND_PUSH_RE = re.compile(r"^Build and push (.+) Docker image$")
+
 SBOM_FAIL_MARKERS = ("[builder:sbom-missing]", "[builder:sbom-upload-failed]")
 ATTEST_SKIP_MARKERS = ("[builder:attestation-skipped]",)
 ATTEST_FAIL_MARKERS = ("[builder:attestation-failed]",)
@@ -56,7 +67,8 @@ SBOM_UPLOAD_STEP_NAME = "Upload SBOMs"
 ATTEST_CHECK_STEP_NAME = "Check attestation permissions"
 ATTEST_STEP_NAME = "Attest"
 
-Fetcher = Callable[[str], Any]
+JsonFetcher = Callable[[str], Any]
+TextFetcher = Callable[[str], str]
 
 
 def sanitize_package_name(pkg: str) -> str:
@@ -79,8 +91,28 @@ def parse_iso_timestamp(raw: str | None) -> dt.datetime | None:
     return parsed
 
 
-def make_github_fetcher(token: str | None, api_base: str = "https://api.github.com") -> Fetcher:
+class _StripAuthOnCrossHostRedirect(urllib.request.HTTPRedirectHandler):
+    """GitHub's /logs endpoint 302-redirects to blob storage that rejects Bearer auth."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        new_req = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if new_req is None:
+            return None
+        old_host = urllib.parse.urlsplit(req.full_url).netloc.lower()
+        new_host = urllib.parse.urlsplit(newurl).netloc.lower()
+        if old_host != new_host:
+            new_req.remove_header("Authorization")
+            new_req.unredirected_hdrs.pop("Authorization", None)
+        return new_req
+
+
+def _build_opener() -> urllib.request.OpenerDirector:
+    return urllib.request.build_opener(_StripAuthOnCrossHostRedirect())
+
+
+def make_github_fetcher(token: str | None, api_base: str = "https://api.github.com") -> JsonFetcher:
     base = api_base.rstrip("/")
+    opener = _build_opener()
 
     def fetch(path: str) -> Any:
         url = f"{base}{path}" if path.startswith("/") else f"{base}/{path}"
@@ -93,7 +125,7 @@ def make_github_fetcher(token: str | None, api_base: str = "https://api.github.c
             headers["Authorization"] = f"Bearer {token}"
         req = urllib.request.Request(url, headers=headers)
         try:
-            with urllib.request.urlopen(req, timeout=30) as resp:
+            with opener.open(req, timeout=30) as resp:
                 return json.loads(resp.read().decode("utf-8"))
         except urllib.error.HTTPError as exc:
             body = ""
@@ -108,6 +140,107 @@ def make_github_fetcher(token: str | None, api_base: str = "https://api.github.c
     return fetch
 
 
+def make_github_text_fetcher(token: str | None, api_base: str = "https://api.github.com") -> TextFetcher:
+    base = api_base.rstrip("/")
+    opener = _build_opener()
+
+    def fetch_text(path: str) -> str:
+        url = f"{base}{path}" if path.startswith("/") else f"{base}/{path}"
+        headers = {
+            "Accept": "application/vnd.github+json",
+            "User-Agent": "bcgov-action-repo-reporter-supply-chain/1.0",
+            "X-GitHub-Api-Version": "2022-11-28",
+        }
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
+        req = urllib.request.Request(url, headers=headers)
+        try:
+            with opener.open(req, timeout=30) as resp:
+                return resp.read().decode("utf-8", errors="replace")
+        except urllib.error.HTTPError as exc:
+            body = ""
+            try:
+                body = exc.read().decode("utf-8", errors="replace")[:200]
+            except OSError:
+                pass
+            raise RuntimeError(f"HTTP {exc.code} for {path}: {body}") from exc
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            raise RuntimeError(f"Request failed for {path}: {exc}") from exc
+
+    return fetch_text
+
+
+def _parse_kv_fields(raw: str) -> dict[str, str]:
+    out: dict[str, str] = {}
+    for part in raw.split(";"):
+        if "=" in part:
+            k, v = part.split("=", 1)
+            out[k.strip()] = v.strip()
+    return out
+
+
+def parse_builder_log(log_text: str) -> dict[str, Any]:
+    """Extract composite-action internal step outcomes and SBOM artifact name from a job log."""
+    active_by_id: dict[str, str] = {}
+    outcomes: dict[str, dict[str, str]] = {}
+    sbom_artifact_name: str | None = None
+    package_sanitized: str | None = None
+    in_upload_sboms = False
+    upload_action_id: str | None = None
+
+    for raw_line in log_text.splitlines():
+        line = LOG_PREFIX_RE.sub("", ANSI_RE.sub("", raw_line))
+        start_match = START_ACTION_RE.match(line)
+        if start_match:
+            fields = _parse_kv_fields(start_match.group(1))
+            aid = fields.get("id")
+            display = fields.get("display", "")
+            if aid:
+                active_by_id[aid] = display
+            if display == SBOM_UPLOAD_STEP_NAME:
+                in_upload_sboms = True
+                upload_action_id = aid
+            if package_sanitized is None:
+                pkg_match = BUILD_AND_PUSH_RE.match(display)
+                if pkg_match:
+                    package_sanitized = sanitize_package_name(pkg_match.group(1))
+            continue
+
+        end_match = END_ACTION_RE.match(line)
+        if end_match:
+            fields = _parse_kv_fields(end_match.group(1))
+            aid = fields.get("id")
+            if aid and aid in active_by_id:
+                display = active_by_id.pop(aid)
+                if display not in outcomes:
+                    outcomes[display] = {
+                        "outcome": fields.get("outcome", ""),
+                        "conclusion": fields.get("conclusion", ""),
+                    }
+            if aid and aid == upload_action_id:
+                in_upload_sboms = False
+                upload_action_id = None
+            continue
+
+        if in_upload_sboms and sbom_artifact_name is None:
+            art_match = ARTIFACT_NAME_RE.match(line)
+            if art_match:
+                sbom_artifact_name = art_match.group(1)
+
+    return {
+        "steps": outcomes,
+        "sbom_artifact_name": sbom_artifact_name,
+        "package_sanitized": package_sanitized,
+    }
+
+
+def _job_uses_builder(job: dict[str, Any]) -> bool:
+    for step in job.get("steps") or []:
+        if isinstance(step, dict) and BUILDER_STEP_RE.search(step.get("name") or ""):
+            return True
+    return False
+
+
 def _step_by_name(steps: list[dict[str, Any]], name: str) -> dict[str, Any] | None:
     for step in steps:
         if isinstance(step, dict) and step.get("name") == name:
@@ -115,11 +248,20 @@ def _step_by_name(steps: list[dict[str, Any]], name: str) -> dict[str, Any] | No
     return None
 
 
-def _job_pushed_image(steps: list[dict[str, Any]]) -> bool:
-    """True when the job reached SBOM/attestation steps after pushing an image."""
+def _job_pushed_image_from_steps(steps: list[dict[str, Any]]) -> bool:
+    """True when step metadata directly contains non-skipped SBOM/attestation steps."""
     for step_name in (SBOM_GEN_STEP_NAME, ATTEST_CHECK_STEP_NAME):
         step = _step_by_name(steps, step_name)
         if step is not None and step.get("conclusion") not in (None, "skipped"):
+            return True
+    return False
+
+
+def _job_pushed_image_from_log(parsed_steps: dict[str, dict[str, str]]) -> bool:
+    """True when the composite-action log executed SBOM or attestation-check steps."""
+    for step_name in (SBOM_GEN_STEP_NAME, ATTEST_CHECK_STEP_NAME):
+        info = parsed_steps.get(step_name)
+        if info is not None and info.get("conclusion") not in ("", "skipped"):
             return True
     return False
 
@@ -136,10 +278,16 @@ def _job_package_sanitized(steps: list[dict[str, Any]]) -> str | None:
 
 def _match_sbom_artifact(
     artifacts: list[dict[str, Any]],
+    exact_name: str | None,
     pkg_sanitized: str | None,
     pushed_jobs_in_run: int,
 ) -> tuple[bool, bool]:
-    """Return ``(present_non_expired, saw_expired_only)``."""
+    """Return ``(present_non_expired, saw_expired_only)``.
+
+    Strict matching: when ``exact_name`` or ``pkg_sanitized`` is known, only
+    matching artifacts count. The single-job fallback applies only when neither
+    identifier could be derived.
+    """
     candidates: list[dict[str, Any]] = []
     prefix = f"sboms-{pkg_sanitized}-" if pkg_sanitized else None
     for art in artifacts:
@@ -148,8 +296,12 @@ def _match_sbom_artifact(
         name = art.get("name") or ""
         if not name.startswith("sboms-"):
             continue
-        if prefix and name.startswith(prefix):
-            candidates.append(art)
+        if exact_name:
+            if name == exact_name:
+                candidates.append(art)
+        elif prefix:
+            if name.startswith(prefix):
+                candidates.append(art)
         elif pushed_jobs_in_run == 1:
             candidates.append(art)
 
@@ -186,8 +338,9 @@ def _pct(num: int, denom: int) -> float | None:
 
 def measure_repo(
     repo: str,
-    fetcher: Fetcher,
+    fetcher: JsonFetcher,
     *,
+    log_fetcher: TextFetcher | None = None,
     days: int = 30,
     max_runs: int = 100,
     now: dt.datetime | None = None,
@@ -213,6 +366,7 @@ def measure_repo(
         "both_ok": 0,
         "pre_429_jobs": 0,
         "runs_truncated": False,
+        "log_errors": 0,
         "sbom_pct": None,
         "attestation_pct": None,
         "errors": [],
@@ -235,6 +389,7 @@ def measure_repo(
         oldest_in_page = parse_iso_timestamp(runs[-1].get("created_at") or runs[-1].get("updated_at"))
         if oldest_in_page is None or oldest_in_page >= cutoff:
             result["runs_truncated"] = True
+
     for run in runs:
         if not isinstance(run, dict):
             continue
@@ -253,15 +408,54 @@ def measure_repo(
             continue
 
         jobs = (jobs_payload or {}).get("jobs") or []
-        pushed_jobs: list[tuple[dict[str, Any], list[dict[str, Any]]]] = []
+        pushed_entries: list[dict[str, Any]] = []
+
         for job in jobs:
             if not isinstance(job, dict):
                 continue
             steps = job.get("steps") or []
-            if _job_pushed_image(steps):
-                pushed_jobs.append((job, steps))
+            job_id = job.get("id")
 
-        if not pushed_jobs:
+            # Path A: internal steps directly present (synthetic / non-composite mocks).
+            if _job_pushed_image_from_steps(steps):
+                pushed_entries.append(
+                    {
+                        "job": job,
+                        "from_log": False,
+                        "internal_steps": {
+                            s.get("name", ""): {
+                                "outcome": s.get("outcome") or s.get("conclusion") or "",
+                                "conclusion": s.get("conclusion") or "",
+                            }
+                            for s in steps
+                            if isinstance(s, dict)
+                        },
+                        "sbom_artifact_name": None,
+                        "package_sanitized": _job_package_sanitized(steps),
+                    }
+                )
+                continue
+
+            # Path B: real GitHub composite-action job — inspect its log.
+            if _job_uses_builder(job) and isinstance(job_id, int) and log_fetcher is not None:
+                try:
+                    log_text = log_fetcher(f"/repos/{repo}/actions/jobs/{job_id}/logs")
+                except RuntimeError:
+                    result["log_errors"] += 1
+                    continue
+                parsed = parse_builder_log(log_text)
+                if _job_pushed_image_from_log(parsed["steps"]):
+                    pushed_entries.append(
+                        {
+                            "job": job,
+                            "from_log": True,
+                            "internal_steps": parsed["steps"],
+                            "sbom_artifact_name": parsed["sbom_artifact_name"],
+                            "package_sanitized": parsed["package_sanitized"],
+                        }
+                    )
+
+        if not pushed_entries:
             continue
 
         artifacts: list[dict[str, Any]] = []
@@ -273,13 +467,15 @@ def measure_repo(
             artifacts_error = True
             result["errors"].append(f"run {run_id} artifacts: {exc}")
 
-        for job, steps in pushed_jobs:
+        for entry in pushed_entries:
+            job = entry["job"]
+            internal_steps: dict[str, dict[str, str]] = entry["internal_steps"]
             result["pushed_jobs"] += 1
             job_id = job.get("id")
-            pkg_sanitized = _job_package_sanitized(steps)
-            check_step = _step_by_name(steps, CHECK_STEP_NAME)
-            has_429_check = check_step is not None
-            if not has_429_check:
+            exact_art_name = entry["sbom_artifact_name"]
+            pkg_sanitized = entry["package_sanitized"]
+            has_429_check = CHECK_STEP_NAME in internal_steps
+            if not has_429_check and not entry["from_log"]:
                 result["pre_429_jobs"] += 1
 
             sbom_ann_fail = False
@@ -293,9 +489,15 @@ def measure_repo(
                 except RuntimeError:
                     result["annotation_errors"] += 1
 
-            upload_step = _step_by_name(steps, SBOM_UPLOAD_STEP_NAME)
-            upload_ok = upload_step is not None and upload_step.get("conclusion") == "success"
-            art_present, art_expired_only = _match_sbom_artifact(artifacts, pkg_sanitized, len(pushed_jobs))
+            upload_info = internal_steps.get(SBOM_UPLOAD_STEP_NAME)
+            upload_outcome = upload_info.get("outcome") if upload_info else None
+            upload_ok = upload_outcome == "success"
+            art_present, art_expired_only = _match_sbom_artifact(
+                artifacts,
+                exact_art_name,
+                pkg_sanitized,
+                len(pushed_entries),
+            )
 
             if artifacts_error and upload_ok and not sbom_ann_fail:
                 sbom_ok = False
@@ -309,15 +511,15 @@ def measure_repo(
                 else:
                     result["sbom_missing"] += 1
 
-            attest_step = _step_by_name(steps, ATTEST_STEP_NAME)
-            attest_conclusion = attest_step.get("conclusion") if attest_step else None
-            if attest_ann_fail or attest_conclusion in ("failure", "cancelled", "timed_out"):
+            attest_info = internal_steps.get(ATTEST_STEP_NAME)
+            attest_outcome = attest_info.get("outcome") if attest_info else None
+            if attest_ann_fail or attest_outcome in ("failure", "cancelled", "timed_out"):
                 result["attestation_failed"] += 1
                 attest_ok = False
-            elif attest_ann_skip or attest_step is None or attest_conclusion == "skipped":
+            elif attest_ann_skip or attest_info is None or attest_outcome == "skipped":
                 result["attestation_skipped"] += 1
                 attest_ok = False
-            elif attest_conclusion == "success":
+            elif attest_outcome == "success":
                 result["attestation_ok"] += 1
                 attest_ok = True
             else:
@@ -333,10 +535,12 @@ def measure_repo(
                     "job_id": job_id,
                     "job_name": job.get("name") or "",
                     "package": pkg_sanitized,
+                    "sbom_artifact_name": exact_art_name,
                     "sbom_ok": sbom_ok,
                     "sbom_expired": art_expired_only and upload_ok and not sbom_ann_fail,
                     "attestation_ok": attest_ok,
                     "has_429_check": has_429_check,
+                    "from_log": entry["from_log"],
                 }
             )
 
@@ -347,14 +551,18 @@ def measure_repo(
 
 def measure_all(
     repos: list[str],
-    fetcher: Fetcher,
+    fetcher: JsonFetcher,
     *,
+    log_fetcher: TextFetcher | None = None,
     days: int = 30,
     max_runs: int = 100,
     now: dt.datetime | None = None,
 ) -> dict[str, Any]:
     current = now or dt.datetime.now(dt.timezone.utc)
-    per_repo = [measure_repo(r, fetcher, days=days, max_runs=max_runs, now=current) for r in repos]
+    per_repo = [
+        measure_repo(r, fetcher, log_fetcher=log_fetcher, days=days, max_runs=max_runs, now=current)
+        for r in repos
+    ]
 
     totals = {
         "pushed_jobs": sum(r["pushed_jobs"] for r in per_repo),
@@ -402,6 +610,8 @@ def render_markdown(report: dict[str, Any]) -> str:
         notes: list[str] = []
         if r.get("errors"):
             notes.append(f"{len(r['errors'])} API error(s)")
+        if r.get("log_errors"):
+            notes.append(f"{r['log_errors']} log read error(s)")
         if r.get("sbom_unknown"):
             notes.append(f"{r['sbom_unknown']} SBOM status unknown (artifact API error)")
         if r.get("runs_truncated"):
@@ -410,7 +620,7 @@ def render_markdown(report: dict[str, Any]) -> str:
             notes.append(f"{r['pre_429_jobs']} pre-#429 (continue-on-error masks in-step failures)")
         if r.get("annotation_errors"):
             notes.append(f"{r['annotation_errors']} annotation read error(s)")
-        if pushed == 0 and not r.get("errors"):
+        if pushed == 0 and not r.get("errors") and not r.get("log_errors"):
             notes.append("no pushed builder jobs in window")
         note_str = "; ".join(notes) if notes else "ok"
         lines.append(
@@ -432,7 +642,7 @@ def render_markdown(report: dict[str, Any]) -> str:
         lines.extend(
             [
                 "",
-                "> Note: pre-`bcgov/actions#429` jobs use `continue-on-error: true` without `[builder:*]` annotations, so in-step upload/attest failures can still appear as `conclusion: success` in GitHub's jobs API.",
+                "> Note: jobs measured from step metadata without `bcgov/actions#429` annotations use `continue-on-error: true`, so in-step upload/attest failures can still appear as `conclusion: success`.",
             ]
         )
     return "\n".join(lines) + "\n"
@@ -475,7 +685,8 @@ def main(argv: list[str] | None = None) -> int:
 
     token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
     fetcher = make_github_fetcher(token)
-    report = measure_all(repos, fetcher, days=args.days, max_runs=args.max_runs)
+    log_fetcher = make_github_text_fetcher(token)
+    report = measure_all(repos, fetcher, log_fetcher=log_fetcher, days=args.days, max_runs=args.max_runs)
     md = render_markdown(report)
 
     if args.json_out:
