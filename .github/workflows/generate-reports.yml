@@ -60,6 +60,7 @@ on:
 
 permissions:
   actions: read
+  checks: read
   contents: write
   issues: write
   models: read
@@ -131,6 +132,46 @@ jobs:
       target_repository: ${{ matrix.target_repository }}
     secrets:
       SECURITY_ALERTS_TOKEN: ${{ secrets.SECURITY_ALERTS_TOKEN }}
+
+  # Measure SBOM artifact and build-provenance attestation presence across the
+  # bcgov canary group (bcgov/actions#428). Runs independently of report
+  # publishing with read-only permissions and never touches target repos.
+  canary-supply-chain:
+    name: Canary SBOM and attestation metrics
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+    steps:
+      - name: Checkout reporter
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+
+      - name: Measure canary SBOM and attestation presence
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 scripts/measure-supply-chain.py \
+            --days 30 \
+            --json-out canary-supply-chain.json \
+            --md-out canary-supply-chain.md
+          cat canary-supply-chain.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload canary supply-chain metrics
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: canary-supply-chain-metrics
+          path: |
+            canary-supply-chain.json
+            canary-supply-chain.md
+          if-no-files-found: error
 
   # Isolated, least-privilege triage job: no SECURITY_ALERTS_TOKEN, no target
   # repo checkout, no write permissions. Reads compiled findings.json artifacts
