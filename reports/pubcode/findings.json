@@ -1,6 +1,6 @@
 {
   "repository": "bcgov/pubcode",
-  "commit": "03ff085545f27b3c801c04d525647f5cbdcaf625",
+  "commit": "25eef954be692b9e508af0d297b4c4b62c881cc1",
   "components": [
     {
       "id": "frontend-web-server",
@@ -159,12 +159,15 @@
     ]
   },
   "vex_summary": {
-    "total_dependency_findings": 3,
-    "reachable_findings": 3,
+    "total_dependency_findings": 12,
+    "reachable_findings": 12,
     "unreachable_findings": 0,
     "unassessed_findings": 0,
     "reachable_packages": [
-      "minimatch"
+      "css-what",
+      "domutils",
+      "minimatch",
+      "parse5"
     ],
     "unreachable_packages": [],
     "unassessed_packages": []
@@ -172,44 +175,120 @@
   "attack_chains": [],
   "findings": [
     {
+      "id": "DEPS-008",
+      "domain": "DEPS",
+      "severity": "High",
+      "title": "domutils 3.2.2 affected by GHSA-42h4-gpjh-8xhf",
+      "evidence": [
+        {
+          "file": "schema/script/package-lock.json",
+          "line": 258,
+          "snippet": "\"node_modules/domutils\": {"
+        }
+      ],
+      "impact": "domutils: Many nodes from deeply nested or wide documents cause excessive CPU use in removeSubsets() CWE: CWE-407 Aliases: CVE-2026-145165.",
+      "recommendation": "Upgrade domutils from 3.2.2 to a patched release per GHSA-42h4-gpjh-8xhf.",
+      "source": "osv-scanner",
+      "package": "domutils",
+      "dependency_scope": "runtime",
+      "advisory_ids": [
+        "GHSA-42h4-gpjh-8xhf",
+        "CVE-2026-145165"
+      ],
+      "cwe": [
+        "CWE-407"
+      ],
+      "reachability": "reachable",
+      "vex_status": "affected",
+      "vex_justification": "Transitively reachable via imported package 'cheerio'.",
+      "occurrence_count": 1,
+      "component": "root"
+    },
+    {
+      "id": "DEPS-010",
+      "domain": "DEPS",
+      "severity": "High",
+      "title": "domutils 3.2.2 affected by GHSA-67qx-9g9r-35qr",
+      "evidence": [
+        {
+          "file": "schema/script/package-lock.json",
+          "line": 258,
+          "snippet": "\"node_modules/domutils\": {"
+        }
+      ],
+      "impact": "domutils: Nested feed items multiply media objects in getFeed() CWE: CWE-770 Aliases: CVE-2026-145164.",
+      "recommendation": "Upgrade domutils from 3.2.2 to a patched release per GHSA-67qx-9g9r-35qr.",
+      "source": "osv-scanner",
+      "package": "domutils",
+      "dependency_scope": "runtime",
+      "advisory_ids": [
+        "GHSA-67qx-9g9r-35qr",
+        "CVE-2026-145164"
+      ],
+      "cwe": [
+        "CWE-770"
+      ],
+      "owasp": [
+        "A04 Insecure Design"
+      ],
+      "reachability": "reachable",
+      "vex_status": "affected",
+      "vex_justification": "Transitively reachable via imported package 'cheerio'.",
+      "occurrence_count": 1,
+      "component": "root"
+    },
+    {
+      "id": "DEPS-014",
+      "domain": "DEPS",
+      "severity": "High",
+      "title": "parse5 7.3.0 affected by GHSA-wp8c-jm64-5g84",
+      "evidence": [
+        {
+          "file": "schema/script/package-lock.json",
+          "line": 599,
+          "snippet": "\"node_modules/parse5\": {"
+        }
+      ],
+      "impact": "parse5: denial of service through incorrect low-surrogate pairing CWE: CWE-248 Aliases: CVE-2026-133245.",
+      "recommendation": "Upgrade parse5 from 7.3.0 to a patched release per GHSA-wp8c-jm64-5g84.",
+      "source": "osv-scanner",
+      "package": "parse5",
+      "dependency_scope": "runtime",
+      "advisory_ids": [
+        "GHSA-wp8c-jm64-5g84",
+        "CVE-2026-133245"
+      ],
+      "cwe": [
+        "CWE-248"
+      ],
+      "reachability": "reachable",
+      "vex_status": "affected",
+      "vex_justification": "Transitively reachable via imported package 'cheerio'.",
+      "occurrence_count": 1,
+      "component": "root"
+    },
+    {
       "id": "AUTHZ-001",
       "domain": "AUTHZ",
-      "severity": "High",
+      "severity": "Medium",
       "title": "Unauthenticated mutating route in Express (POST /bulk-load)",
       "evidence": [
         {
           "file": "api/src/routes/pubcode-router.js",
           "line": 25,
           "snippet": "router.post(\"/bulk-load\", (req, res, next) => {"
-        }
-      ],
-      "impact": "Route handler processes mutating requests without prior authentication middleware, permitting unauthorized data modification.",
-      "recommendation": "Insert authentication and authorization middleware (e.g. `passport.authenticate` or `verifyToken`) before the route handler.",
-      "source": "semantic-analyzer",
-      "cwe": [
-        "CWE-284",
-        "CWE-862"
-      ],
-      "owasp": [
-        "A01 Broken Access Control"
-      ],
-      "component": "api"
-    },
-    {
-      "id": "AUTHZ-002",
-      "domain": "AUTHZ",
-      "severity": "High",
-      "title": "Unauthenticated mutating route in Express (DELETE /:repo_name)",
-      "evidence": [
+        },
         {
           "file": "api/src/routes/pubcode-router.js",
           "line": 35,
           "snippet": "router.delete(\"/:repo_name\", (req, res, next) => {"
         }
       ],
-      "impact": "Route handler processes mutating requests without prior authentication middleware, permitting unauthorized data modification.",
-      "recommendation": "Insert authentication and authorization middleware (e.g. `passport.authenticate` or `verifyToken`) before the route handler.",
+      "impact": "No inline or parent-router auth middleware was detected by static inspection; verify whether authentication is enforced by an API gateway, custom middleware, or reverse proxy before treating as High.",
+      "recommendation": "Insert authentication and authorization middleware (e.g. `passport.authenticate` or `verifyToken`) before the route handler, or confirm upstream enforcement.",
       "source": "semantic-analyzer",
+      "rule_id": "authz.express.unauthenticated-mutating-route",
+      "authz_verification": "unverified",
       "cwe": [
         "CWE-284",
         "CWE-862"
@@ -217,36 +296,48 @@
       "owasp": [
         "A01 Broken Access Control"
       ],
+      "occurrence_count": 2,
       "component": "api"
     },
     {
       "id": "DEPS-001",
       "domain": "DEPS",
       "severity": "Medium",
-      "title": "minimatch 10.2.6 affected by GHSA-g3hv-75wg-m249",
+      "title": "minimatch 10.2.6 affected by GHSA-c859-jr93-m5j4",
       "evidence": [
         {
           "file": "api/package-lock.json",
-          "line": 1257,
+          "line": 1256,
+          "snippet": "\"node_modules/minimatch\": {"
+        },
+        {
+          "file": "crawler/package-lock.json",
+          "line": 589,
+          "snippet": "\"node_modules/minimatch\": {"
+        },
+        {
+          "file": "utilities/remove-deleted-pubcode/package-lock.json",
+          "line": 551,
           "snippet": "\"node_modules/minimatch\": {"
         }
       ],
-      "impact": "minimatch has potential denial of service via globparts amplification CWE: CWE-405 Aliases: CVE-2026-118764.",
-      "recommendation": "Upgrade minimatch from 10.2.6 to a patched release per GHSA-g3hv-75wg-m249.",
+      "impact": "minimatch: minimatch.escape() output matches more or less than the literal input CWE: CWE-116 Aliases: CVE-2026-140006.",
+      "recommendation": "Upgrade minimatch from 10.2.6 to a patched release per GHSA-c859-jr93-m5j4.",
       "source": "osv-scanner",
       "package": "minimatch",
       "dependency_scope": "development",
       "advisory_ids": [
-        "GHSA-g3hv-75wg-m249",
-        "CVE-2026-118764"
+        "GHSA-c859-jr93-m5j4",
+        "CVE-2026-140006"
       ],
       "cwe": [
-        "CWE-405"
+        "CWE-116"
       ],
-      "component": "api",
       "reachability": "reachable",
       "vex_status": "affected",
-      "vex_justification": "Transitively reachable via imported package 'eslint-plugin-react'."
+      "vex_justification": "Transitively reachable via imported package 'eslint-plugin-react'.",
+      "occurrence_count": 3,
+      "component": "utilities"
     },
     {
       "id": "DEPS-002",
@@ -255,37 +346,18 @@
       "title": "minimatch 10.2.6 affected by GHSA-g3hv-75wg-m249",
       "evidence": [
         {
-          "file": "crawler/package-lock.json",
-          "line": 590,
+          "file": "api/package-lock.json",
+          "line": 1256,
           "snippet": "\"node_modules/minimatch\": {"
-        }
-      ],
-      "impact": "minimatch has potential denial of service via globparts amplification CWE: CWE-405 Aliases: CVE-2026-118764.",
-      "recommendation": "Upgrade minimatch from 10.2.6 to a patched release per GHSA-g3hv-75wg-m249.",
-      "source": "osv-scanner",
-      "package": "minimatch",
-      "dependency_scope": "development",
-      "advisory_ids": [
-        "GHSA-g3hv-75wg-m249",
-        "CVE-2026-118764"
-      ],
-      "cwe": [
-        "CWE-405"
-      ],
-      "component": "crawler",
-      "reachability": "reachable",
-      "vex_status": "affected",
-      "vex_justification": "Transitively reachable via imported package 'eslint-plugin-react'."
-    },
-    {
-      "id": "DEPS-003",
-      "domain": "DEPS",
-      "severity": "Medium",
-      "title": "minimatch 10.2.6 affected by GHSA-g3hv-75wg-m249",
-      "evidence": [
+        },
+        {
+          "file": "crawler/package-lock.json",
+          "line": 589,
+          "snippet": "\"node_modules/minimatch\": {"
+        },
         {
           "file": "utilities/remove-deleted-pubcode/package-lock.json",
-          "line": 552,
+          "line": 551,
           "snippet": "\"node_modules/minimatch\": {"
         }
       ],
@@ -301,10 +373,221 @@
       "cwe": [
         "CWE-405"
       ],
-      "component": "utilities",
       "reachability": "reachable",
       "vex_status": "affected",
-      "vex_justification": "Transitively reachable via imported package 'eslint-plugin-react'."
+      "vex_justification": "Transitively reachable via imported package 'eslint-plugin-react'.",
+      "occurrence_count": 3,
+      "component": "utilities"
+    },
+    {
+      "id": "DEPS-005",
+      "domain": "DEPS",
+      "severity": "Medium",
+      "title": "css-what 6.2.2 affected by GHSA-2xp8-p559-r942",
+      "evidence": [
+        {
+          "file": "schema/script/package-lock.json",
+          "line": 179,
+          "snippet": "\"node_modules/css-what\": {"
+        }
+      ],
+      "impact": "css-what: Deeply nested selectors overflow the parser call stack CWE: CWE-674 Aliases: CVE-2026-141400.",
+      "recommendation": "Upgrade css-what from 6.2.2 to a patched release per GHSA-2xp8-p559-r942.",
+      "source": "osv-scanner",
+      "package": "css-what",
+      "dependency_scope": "runtime",
+      "advisory_ids": [
+        "GHSA-2xp8-p559-r942",
+        "CVE-2026-141400"
+      ],
+      "cwe": [
+        "CWE-674"
+      ],
+      "reachability": "reachable",
+      "vex_status": "affected",
+      "vex_justification": "Transitively reachable via imported package 'cheerio'.",
+      "occurrence_count": 1,
+      "component": "root"
+    },
+    {
+      "id": "DEPS-006",
+      "domain": "DEPS",
+      "severity": "Medium",
+      "title": "css-what 6.2.2 affected by GHSA-4x64-245j-54h4",
+      "evidence": [
+        {
+          "file": "schema/script/package-lock.json",
+          "line": 179,
+          "snippet": "\"node_modules/css-what\": {"
+        }
+      ],
+      "impact": "css-what accepts and re-emits raw CSS structural delimiters in selectors (scope-escape / CSS injection in consumers) CWE: CWE-116 Aliases: CVE-2026-141401.",
+      "recommendation": "Upgrade css-what from 6.2.2 to a patched release per GHSA-4x64-245j-54h4.",
+      "source": "osv-scanner",
+      "package": "css-what",
+      "dependency_scope": "runtime",
+      "advisory_ids": [
+        "GHSA-4x64-245j-54h4",
+        "CVE-2026-141401"
+      ],
+      "cwe": [
+        "CWE-116"
+      ],
+      "reachability": "reachable",
+      "vex_status": "affected",
+      "vex_justification": "Transitively reachable via imported package 'cheerio'.",
+      "occurrence_count": 1,
+      "component": "root"
+    },
+    {
+      "id": "DEPS-007",
+      "domain": "DEPS",
+      "severity": "Medium",
+      "title": "css-what 6.2.2 affected by GHSA-9j36-46c5-8qff",
+      "evidence": [
+        {
+          "file": "schema/script/package-lock.json",
+          "line": 179,
+          "snippet": "\"node_modules/css-what\": {"
+        }
+      ],
+      "impact": "css-what: Serializing deeply nested selector ASTs exhausts the call stack CWE: CWE-674 Aliases: CVE-2026-141399.",
+      "recommendation": "Upgrade css-what from 6.2.2 to a patched release per GHSA-9j36-46c5-8qff.",
+      "source": "osv-scanner",
+      "package": "css-what",
+      "dependency_scope": "runtime",
+      "advisory_ids": [
+        "GHSA-9j36-46c5-8qff",
+        "CVE-2026-141399"
+      ],
+      "cwe": [
+        "CWE-674"
+      ],
+      "reachability": "reachable",
+      "vex_status": "affected",
+      "vex_justification": "Transitively reachable via imported package 'cheerio'.",
+      "occurrence_count": 1,
+      "component": "root"
+    },
+    {
+      "id": "DEPS-009",
+      "domain": "DEPS",
+      "severity": "Medium",
+      "title": "domutils 3.2.2 affected by GHSA-5pwf-qwq7-cwxj",
+      "evidence": [
+        {
+          "file": "schema/script/package-lock.json",
+          "line": 258,
+          "snippet": "\"node_modules/domutils\": {"
+        }
+      ],
+      "impact": "domutils: Deeply nested documents overflow the call stack in findOne(), existsOne() and getElementById() CWE: CWE-674 Aliases: CVE-2026-145166.",
+      "recommendation": "Upgrade domutils from 3.2.2 to a patched release per GHSA-5pwf-qwq7-cwxj.",
+      "source": "osv-scanner",
+      "package": "domutils",
+      "dependency_scope": "runtime",
+      "advisory_ids": [
+        "GHSA-5pwf-qwq7-cwxj",
+        "CVE-2026-145166"
+      ],
+      "cwe": [
+        "CWE-674"
+      ],
+      "reachability": "reachable",
+      "vex_status": "affected",
+      "vex_justification": "Transitively reachable via imported package 'cheerio'.",
+      "occurrence_count": 1,
+      "component": "root"
+    },
+    {
+      "id": "DEPS-011",
+      "domain": "DEPS",
+      "severity": "Medium",
+      "title": "domutils 3.2.2 affected by GHSA-f3vc-4w2g-4762",
+      "evidence": [
+        {
+          "file": "schema/script/package-lock.json",
+          "line": 258,
+          "snippet": "\"node_modules/domutils\": {"
+        }
+      ],
+      "impact": "domutils: Deeply nested documents overflow the call stack during text extraction CWE: CWE-674 Aliases: CVE-2026-145167.",
+      "recommendation": "Upgrade domutils from 3.2.2 to a patched release per GHSA-f3vc-4w2g-4762.",
+      "source": "osv-scanner",
+      "package": "domutils",
+      "dependency_scope": "runtime",
+      "advisory_ids": [
+        "GHSA-f3vc-4w2g-4762",
+        "CVE-2026-145167"
+      ],
+      "cwe": [
+        "CWE-674"
+      ],
+      "reachability": "reachable",
+      "vex_status": "affected",
+      "vex_justification": "Transitively reachable via imported package 'cheerio'.",
+      "occurrence_count": 1,
+      "component": "root"
+    },
+    {
+      "id": "DEPS-012",
+      "domain": "DEPS",
+      "severity": "Medium",
+      "title": "domutils 3.2.2 affected by GHSA-pvqx-4ghw-x6gp",
+      "evidence": [
+        {
+          "file": "schema/script/package-lock.json",
+          "line": 258,
+          "snippet": "\"node_modules/domutils\": {"
+        }
+      ],
+      "impact": "domutils: Comparing the positions of deeply nested nodes takes quadratic time CWE: CWE-407 Aliases: CVE-2026-145158.",
+      "recommendation": "Upgrade domutils from 3.2.2 to a patched release per GHSA-pvqx-4ghw-x6gp.",
+      "source": "osv-scanner",
+      "package": "domutils",
+      "dependency_scope": "runtime",
+      "advisory_ids": [
+        "GHSA-pvqx-4ghw-x6gp",
+        "CVE-2026-145158"
+      ],
+      "cwe": [
+        "CWE-407"
+      ],
+      "reachability": "reachable",
+      "vex_status": "affected",
+      "vex_justification": "Transitively reachable via imported package 'cheerio'.",
+      "occurrence_count": 1,
+      "component": "root"
+    },
+    {
+      "id": "DEPS-013",
+      "domain": "DEPS",
+      "severity": "Medium",
+      "title": "domutils 3.2.2 affected by GHSA-qx47-vpjg-465w",
+      "evidence": [
+        {
+          "file": "schema/script/package-lock.json",
+          "line": 258,
+          "snippet": "\"node_modules/domutils\": {"
+        }
+      ],
+      "impact": "domutils: Deeply nested documents make find() and findAll() take quadratic time CWE: CWE-407 Aliases: CVE-2026-145168.",
+      "recommendation": "Upgrade domutils from 3.2.2 to a patched release per GHSA-qx47-vpjg-465w.",
+      "source": "osv-scanner",
+      "package": "domutils",
+      "dependency_scope": "runtime",
+      "advisory_ids": [
+        "GHSA-qx47-vpjg-465w",
+        "CVE-2026-145168"
+      ],
+      "cwe": [
+        "CWE-407"
+      ],
+      "reachability": "reachable",
+      "vex_status": "affected",
+      "vex_justification": "Transitively reachable via imported package 'cheerio'.",
+      "occurrence_count": 1,
+      "component": "root"
     },
     {
       "id": "INFRA-001",
@@ -316,14 +599,21 @@
           "file": "charts/pubcode/values.yaml",
           "line": 33,
           "snippet": "- name: api"
+        },
+        {
+          "file": "charts/pubcode/values.yaml",
+          "line": 266,
+          "snippet": "- name: database"
         }
       ],
       "impact": "In Kubernetes, each pod runs in its own isolated environment with its own set of security policies. However, certain container images may contain `setuid` or `setgid` binaries that could allow an attacker to perform privilege escalation and CWE: CWE-732",
       "recommendation": "Follow Semgrep rule guidance for yaml.kubernetes.security.allow-privilege-escalation-no-securitycontext.allow-privilege-escalation-no-securitycontext: https://kubernetes.io/docs/concepts/policy/pod-security-policy/#privilege-escalation",
       "source": "semgrep",
+      "rule_id": "yaml.kubernetes.security.allow-privilege-escalation-no-securitycontext.allow-privilege-escalation-no-securitycontext",
       "cwe": [
         "CWE-732"
       ],
+      "occurrence_count": 2,
       "component": "root"
     },
     {
@@ -341,214 +631,16 @@
       "impact": "In Kubernetes, each pod runs in its own isolated environment with its own set of security policies. However, certain container images may contain `setuid` or `setgid` binaries that could allow an attacker to perform privilege escalation and CWE: CWE-732",
       "recommendation": "Follow Semgrep rule guidance for yaml.kubernetes.security.allow-privilege-escalation.allow-privilege-escalation: https://kubernetes.io/docs/concepts/policy/pod-security-policy/#privilege-escalation",
       "source": "semgrep",
+      "rule_id": "yaml.kubernetes.security.allow-privilege-escalation.allow-privilege-escalation",
       "cwe": [
         "CWE-732"
       ],
+      "occurrence_count": 1,
       "component": "root"
     },
     {
-      "id": "INFRA-003",
-      "domain": "INFRA",
-      "severity": "Medium",
-      "title": "In Kubernetes, each pod runs in its own isolated environment with its own set of security policies. However, certain container images may contain `setuid` or `s",
-      "evidence": [
-        {
-          "file": "charts/pubcode/values.yaml",
-          "line": 266,
-          "snippet": "- name: database"
-        }
-      ],
-      "impact": "In Kubernetes, each pod runs in its own isolated environment with its own set of security policies. However, certain container images may contain `setuid` or `setgid` binaries that could allow an attacker to perform privilege escalation and CWE: CWE-732",
-      "recommendation": "Follow Semgrep rule guidance for yaml.kubernetes.security.allow-privilege-escalation-no-securitycontext.allow-privilege-escalation-no-securitycontext: https://kubernetes.io/docs/concepts/policy/pod-security-policy/#privilege-escalation",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-732"
-      ],
-      "component": "root"
-    },
-    {
-      "id": "INFRA-004",
-      "domain": "INFRA",
-      "severity": "Medium",
-      "title": "Service 'database' allows for privilege escalation via setuid or setgid binaries. Add 'no-new-privileges:true' in 'security_opt' to prevent this.",
-      "evidence": [
-        {
-          "file": "docker-compose.yml",
-          "line": 5,
-          "snippet": "database:"
-        }
-      ],
-      "impact": "Service 'database' allows for privilege escalation via setuid or setgid binaries. Add 'no-new-privileges:true' in 'security_opt' to prevent this. CWE: CWE-732",
-      "recommendation": "Follow Semgrep rule guidance for yaml.docker-compose.security.no-new-privileges.no-new-privileges: https://raesene.github.io/blog/2019/06/01/docker-capabilities-and-no-new-privs/",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-732"
-      ],
-      "component": "database"
-    },
-    {
-      "id": "INFRA-005",
-      "domain": "INFRA",
-      "severity": "Medium",
-      "title": "Service 'database' is running with a writable root filesystem. This may allow malicious applications to download and run additional payloads, or modify containe",
-      "evidence": [
-        {
-          "file": "docker-compose.yml",
-          "line": 5,
-          "snippet": "database:"
-        }
-      ],
-      "impact": "Service 'database' is running with a writable root filesystem. This may allow malicious applications to download and run additional payloads, or modify container files. If an application inside a container has to save something temporarily  CWE: CWE-732",
-      "recommendation": "Follow Semgrep rule guidance for yaml.docker-compose.security.writable-filesystem-service.writable-filesystem-service: https://docs.docker.com/compose/compose-file/compose-file-v3/#domainname-hostname-ipc-mac_address-privileged-read_only-shm_size-stdin_open-tty-user-working_dir",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-732"
-      ],
-      "component": "database"
-    },
-    {
-      "id": "INFRA-006",
-      "domain": "INFRA",
-      "severity": "Medium",
-      "title": "Service 'mongo-express' allows for privilege escalation via setuid or setgid binaries. Add 'no-new-privileges:true' in 'security_opt' to prevent this.",
-      "evidence": [
-        {
-          "file": "docker-compose.yml",
-          "line": 20,
-          "snippet": "mongo-express: # The admin UI container for mongoDB"
-        }
-      ],
-      "impact": "Service 'mongo-express' allows for privilege escalation via setuid or setgid binaries. Add 'no-new-privileges:true' in 'security_opt' to prevent this. CWE: CWE-732",
-      "recommendation": "Follow Semgrep rule guidance for yaml.docker-compose.security.no-new-privileges.no-new-privileges: https://raesene.github.io/blog/2019/06/01/docker-capabilities-and-no-new-privs/",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-732"
-      ],
-      "component": "database"
-    },
-    {
-      "id": "INFRA-007",
-      "domain": "INFRA",
-      "severity": "Medium",
-      "title": "Service 'mongo-express' is running with a writable root filesystem. This may allow malicious applications to download and run additional payloads, or modify con",
-      "evidence": [
-        {
-          "file": "docker-compose.yml",
-          "line": 20,
-          "snippet": "mongo-express: # The admin UI container for mongoDB"
-        }
-      ],
-      "impact": "Service 'mongo-express' is running with a writable root filesystem. This may allow malicious applications to download and run additional payloads, or modify container files. If an application inside a container has to save something tempora CWE: CWE-732",
-      "recommendation": "Follow Semgrep rule guidance for yaml.docker-compose.security.writable-filesystem-service.writable-filesystem-service: https://docs.docker.com/compose/compose-file/compose-file-v3/#domainname-hostname-ipc-mac_address-privileged-read_only-shm_size-stdin_open-tty-user-working_dir",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-732"
-      ],
-      "component": "database"
-    },
-    {
-      "id": "INFRA-008",
-      "domain": "INFRA",
-      "severity": "Medium",
-      "title": "Service 'api' allows for privilege escalation via setuid or setgid binaries. Add 'no-new-privileges:true' in 'security_opt' to prevent this.",
-      "evidence": [
-        {
-          "file": "docker-compose.yml",
-          "line": 38,
-          "snippet": "api:"
-        }
-      ],
-      "impact": "Service 'api' allows for privilege escalation via setuid or setgid binaries. Add 'no-new-privileges:true' in 'security_opt' to prevent this. CWE: CWE-732",
-      "recommendation": "Follow Semgrep rule guidance for yaml.docker-compose.security.no-new-privileges.no-new-privileges: https://raesene.github.io/blog/2019/06/01/docker-capabilities-and-no-new-privs/",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-732"
-      ],
-      "component": "database"
-    },
-    {
-      "id": "INFRA-009",
-      "domain": "INFRA",
-      "severity": "Medium",
-      "title": "Service 'api' is running with a writable root filesystem. This may allow malicious applications to download and run additional payloads, or modify container fil",
-      "evidence": [
-        {
-          "file": "docker-compose.yml",
-          "line": 38,
-          "snippet": "api:"
-        }
-      ],
-      "impact": "Service 'api' is running with a writable root filesystem. This may allow malicious applications to download and run additional payloads, or modify container files. If an application inside a container has to save something temporarily consi CWE: CWE-732",
-      "recommendation": "Follow Semgrep rule guidance for yaml.docker-compose.security.writable-filesystem-service.writable-filesystem-service: https://docs.docker.com/compose/compose-file/compose-file-v3/#domainname-hostname-ipc-mac_address-privileged-read_only-shm_size-stdin_open-tty-user-working_dir",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-732"
-      ],
-      "component": "database"
-    },
-    {
-      "id": "INFRA-010",
-      "domain": "INFRA",
-      "severity": "Medium",
-      "title": "Service 'frontend' allows for privilege escalation via setuid or setgid binaries. Add 'no-new-privileges:true' in 'security_opt' to prevent this.",
-      "evidence": [
-        {
-          "file": "docker-compose.yml",
-          "line": 67,
-          "snippet": "frontend:"
-        }
-      ],
-      "impact": "Service 'frontend' allows for privilege escalation via setuid or setgid binaries. Add 'no-new-privileges:true' in 'security_opt' to prevent this. CWE: CWE-732",
-      "recommendation": "Follow Semgrep rule guidance for yaml.docker-compose.security.no-new-privileges.no-new-privileges: https://raesene.github.io/blog/2019/06/01/docker-capabilities-and-no-new-privs/",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-732"
-      ],
-      "component": "database"
-    },
-    {
-      "id": "INFRA-011",
-      "domain": "INFRA",
-      "severity": "Medium",
-      "title": "Service 'frontend' is running with a writable root filesystem. This may allow malicious applications to download and run additional payloads, or modify containe",
-      "evidence": [
-        {
-          "file": "docker-compose.yml",
-          "line": 67,
-          "snippet": "frontend:"
-        }
-      ],
-      "impact": "Service 'frontend' is running with a writable root filesystem. This may allow malicious applications to download and run additional payloads, or modify container files. If an application inside a container has to save something temporarily  CWE: CWE-732",
-      "recommendation": "Follow Semgrep rule guidance for yaml.docker-compose.security.writable-filesystem-service.writable-filesystem-service: https://docs.docker.com/compose/compose-file/compose-file-v3/#domainname-hostname-ipc-mac_address-privileged-read_only-shm_size-stdin_open-tty-user-working_dir",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-732"
-      ],
-      "component": "database"
-    },
-    {
-      "id": "INJ-002",
-      "domain": "INJ",
-      "severity": "Medium",
-      "title": "Checks for any usage of http servers instead of https servers. Encourages the usage of https protocol instead of http, which does not have TLS and is therefore ",
-      "evidence": [
-        {
-          "file": "api/src/server.js",
-          "line": 11,
-          "snippet": "const server = http.createServer(app);"
-        }
-      ],
-      "impact": "Checks for any usage of http servers instead of https servers. Encourages the usage of https protocol instead of http, which does not have TLS and is therefore unencrypted. Using http can lead to man-in-the-middle attacks in which the attac CWE: CWE-319",
-      "recommendation": "Follow Semgrep rule guidance for problem-based-packs.insecure-transport.js-node.using-http-server.using-http-server: https://nodejs.org/api/http.html#http_class_http_agent",
-      "source": "semgrep",
-      "cwe": [
-        "CWE-319"
-      ],
-      "component": "api"
-    },
-    {
-      "id": "INJ-001",
-      "domain": "INJ",
+      "id": "CONFIG-001",
+      "domain": "CONFIG",
       "severity": "Low",
       "title": "A CSRF middleware was not detected in your express application. Ensure you are either using one such as `csurf` or `csrf` (see rule references) and/or you are p",
       "evidence": [
@@ -561,13 +653,118 @@
       "impact": "A CSRF middleware was not detected in your express application. Ensure you are either using one such as `csurf` or `csrf` (see rule references) and/or you are properly doing CSRF validation in your routes with a token or cookies. CWE: CWE-352 OWASP: A01 Broken Access Control",
       "recommendation": "Follow Semgrep rule guidance for javascript.express.security.audit.express-check-csurf-middleware-usage.express-check-csurf-middleware-usage: https://www.npmjs.com/package/csurf",
       "source": "semgrep",
+      "rule_id": "javascript.express.security.audit.express-check-csurf-middleware-usage.express-check-csurf-middleware-usage",
+      "severity_context": "Generic Express CSRF heuristic; capped at Low pending confirmation of API/stateless auth model.",
       "cwe": [
         "CWE-352"
       ],
       "owasp": [
         "A01 Broken Access Control"
       ],
+      "occurrence_count": 1,
       "component": "api"
+    },
+    {
+      "id": "CONFIG-002",
+      "domain": "CONFIG",
+      "severity": "Low",
+      "title": "Checks for any usage of http servers instead of https servers. Encourages the usage of https protocol instead of http, which does not have TLS and is therefore ",
+      "evidence": [
+        {
+          "file": "api/src/server.js",
+          "line": 11,
+          "snippet": "const server = http.createServer(app);"
+        }
+      ],
+      "impact": "Checks for any usage of http servers instead of https servers. Encourages the usage of https protocol instead of http, which does not have TLS and is therefore unencrypted. Using http can lead to man-in-the-middle attacks in which the attac CWE: CWE-319",
+      "recommendation": "Follow Semgrep rule guidance for problem-based-packs.insecure-transport.js-node.using-http-server.using-http-server: https://nodejs.org/api/http.html#http_class_http_agent",
+      "source": "semgrep",
+      "rule_id": "problem-based-packs.insecure-transport.js-node.using-http-server.using-http-server",
+      "raw_severity": "Medium",
+      "severity_context": "Generic HTTP server listener rule; capped at Low where TLS is typically terminated at ingress/proxy.",
+      "cwe": [
+        "CWE-319"
+      ],
+      "occurrence_count": 1,
+      "component": "api"
+    },
+    {
+      "id": "INFRA-004",
+      "domain": "INFRA",
+      "severity": "Low",
+      "title": "Service 'database' allows for privilege escalation via setuid or setgid binaries. Add 'no-new-privileges:true' in 'security_opt' to prevent this.",
+      "evidence": [
+        {
+          "file": "docker-compose.yml",
+          "line": 5,
+          "snippet": "database:"
+        },
+        {
+          "file": "docker-compose.yml",
+          "line": 20,
+          "snippet": "mongo-express: # The admin UI container for mongoDB"
+        },
+        {
+          "file": "docker-compose.yml",
+          "line": 38,
+          "snippet": "api:"
+        },
+        {
+          "file": "docker-compose.yml",
+          "line": 67,
+          "snippet": "frontend:"
+        }
+      ],
+      "impact": "Service 'database' allows for privilege escalation via setuid or setgid binaries. Add 'no-new-privileges:true' in 'security_opt' to prevent this. CWE: CWE-732",
+      "recommendation": "Follow Semgrep rule guidance for yaml.docker-compose.security.no-new-privileges.no-new-privileges: https://raesene.github.io/blog/2019/06/01/docker-capabilities-and-no-new-privs/",
+      "source": "semgrep",
+      "rule_id": "yaml.docker-compose.security.no-new-privileges.no-new-privileges",
+      "raw_severity": "Medium",
+      "severity_context": "Local docker-compose manifest; verify production Kubernetes/OpenShift manifests separately.",
+      "cwe": [
+        "CWE-732"
+      ],
+      "occurrence_count": 4,
+      "component": "database"
+    },
+    {
+      "id": "INFRA-005",
+      "domain": "INFRA",
+      "severity": "Low",
+      "title": "Service 'database' is running with a writable root filesystem. This may allow malicious applications to download and run additional payloads, or modify containe",
+      "evidence": [
+        {
+          "file": "docker-compose.yml",
+          "line": 5,
+          "snippet": "database:"
+        },
+        {
+          "file": "docker-compose.yml",
+          "line": 20,
+          "snippet": "mongo-express: # The admin UI container for mongoDB"
+        },
+        {
+          "file": "docker-compose.yml",
+          "line": 38,
+          "snippet": "api:"
+        },
+        {
+          "file": "docker-compose.yml",
+          "line": 67,
+          "snippet": "frontend:"
+        }
+      ],
+      "impact": "Service 'database' is running with a writable root filesystem. This may allow malicious applications to download and run additional payloads, or modify container files. If an application inside a container has to save something temporarily  CWE: CWE-732",
+      "recommendation": "Follow Semgrep rule guidance for yaml.docker-compose.security.writable-filesystem-service.writable-filesystem-service: https://docs.docker.com/compose/compose-file/compose-file-v3/#domainname-hostname-ipc-mac_address-privileged-read_only-shm_size-stdin_open-tty-user-working_dir",
+      "source": "semgrep",
+      "rule_id": "yaml.docker-compose.security.writable-filesystem-service.writable-filesystem-service",
+      "raw_severity": "Medium",
+      "severity_context": "Local docker-compose manifest; verify production Kubernetes/OpenShift manifests separately.",
+      "cwe": [
+        "CWE-732"
+      ],
+      "occurrence_count": 4,
+      "component": "database"
     }
   ],
   "fixed": [],
@@ -601,7 +798,7 @@
     {
       "id": "cicd",
       "status": "analyzed",
-      "note": "Reviewed 9 GitHub workflow file(s) under .github/workflows; 0 supply-chain/workflow finding(s) from scanners.",
+      "note": "Reviewed 10 GitHub workflow file(s) under .github/workflows; 0 supply-chain/workflow finding(s) from scanners.",
       "finding_ids": [],
       "evidence": [
         {
@@ -615,14 +812,14 @@
       "status": "analyzed",
       "note": "Mapped 8 Critical/High/Medium finding(s) to Verify Explicitly / Least Privilege / Assume Breach themes from scanner output.",
       "finding_ids": [
+        "DEPS-008",
+        "DEPS-010",
+        "DEPS-014",
         "AUTHZ-001",
-        "AUTHZ-002",
         "DEPS-001",
         "DEPS-002",
-        "DEPS-003",
-        "INFRA-001",
-        "INFRA-002",
-        "INFRA-003"
+        "DEPS-005",
+        "DEPS-006"
       ],
       "evidence": []
     },
@@ -641,27 +838,16 @@
     {
       "id": "authz",
       "status": "analyzed",
-      "note": "Semantic authorization analysis reviewed controllers and endpoints; found 2 authorization/access control finding(s).",
+      "note": "Semantic authorization analysis reviewed controllers and endpoints; found 1 authorization/access control finding(s).",
       "finding_ids": [
-        "AUTHZ-001",
-        "AUTHZ-002"
+        "AUTHZ-001"
       ],
       "evidence": []
     },
     {
       "id": "injection",
       "status": "analyzed",
-      "note": "Semgrep 1.184.0 ran with 46 result(s). scanned 128 path(s). 2 injection-domain finding(s) promoted.",
-      "finding_ids": [
-        "INJ-002",
-        "INJ-001"
-      ],
-      "evidence": []
-    },
-    {
-      "id": "configuration",
-      "status": "analyzed",
-      "note": "Configuration findings from scanners: 0. Public manifests reviewed for CORS/debug/TLS defaults where cited.",
+      "note": "Semgrep 1.184.0 ran with 46 result(s). scanned 129 path(s). 0 injection-domain finding(s) promoted.",
       "finding_ids": [],
       "evidence": [
         {
@@ -669,6 +855,16 @@
           "line": 1
         }
       ]
+    },
+    {
+      "id": "configuration",
+      "status": "analyzed",
+      "note": "Configuration findings from scanners: 2. Public manifests reviewed for CORS/debug/TLS defaults where cited.",
+      "finding_ids": [
+        "CONFIG-001",
+        "CONFIG-002"
+      ],
+      "evidence": []
     },
     {
       "id": "cryptography",
@@ -709,21 +905,14 @@
     {
       "id": "code-scanning",
       "status": "analyzed",
-      "note": "Semgrep 1.184.0 ran with 46 result(s). scanned 128 path(s). Public proxy for GitHub code-scanning until #96. GitHub's own alert list was not read (code-scanning: HTTP 403 or unavailable). This is a coverage gap for alert contents, not proof that SAST is absent. In-repo SAST evidence: Trivy (workflow .github/workflows/analysis.yml:34); CodeQL (workflow .github/workflows/codeql.yml:70); CodeQL (workflow .github/workflows/codeql.yml:99); CodeQL (GitHub code scanning default setup (dynamic/github-code-scanning/codeql); not stored in the repository).",
+      "note": "Semgrep 1.184.0 ran with 46 result(s). scanned 129 path(s). Public proxy for GitHub code-scanning until #96. GitHub's own alert list was not read (code-scanning: HTTP 403 or unavailable). This is a coverage gap for alert contents, not proof that SAST is absent. In-repo SAST evidence: Trivy (workflow .github/workflows/analysis.yml:34); CodeQL (workflow .github/workflows/codeql.yml:70); CodeQL (workflow .github/workflows/codeql.yml:99); CodeQL (GitHub code scanning default setup (dynamic/github-code-scanning/codeql); not stored in the repository).",
       "finding_ids": [
         "INFRA-001",
         "INFRA-002",
-        "INFRA-003",
+        "CONFIG-001",
+        "CONFIG-002",
         "INFRA-004",
-        "INFRA-005",
-        "INFRA-006",
-        "INFRA-007",
-        "INFRA-008",
-        "INFRA-009",
-        "INFRA-010",
-        "INFRA-011",
-        "INJ-002",
-        "INJ-001"
+        "INFRA-005"
       ],
       "evidence": []
     },
@@ -742,41 +931,52 @@
     {
       "id": "dependabot",
       "status": "analyzed",
-      "note": "osv-scanner osv-scanner ran with 3 result(s). 3 advisory hit(s). Trivy 0.76.1 ran with 0 result(s). 0 vuln(s), 0 misconfig(s). Public proxy for Dependabot until #96. GitHub's own alert list was not read (403/unavailable).",
+      "note": "osv-scanner osv-scanner ran with 16 result(s). 16 advisory hit(s). Trivy 0.76.1 ran with 10 result(s). 10 vuln(s), 0 misconfig(s). Public proxy for Dependabot until #96. GitHub's own alert list was not read (403/unavailable).",
       "finding_ids": [
+        "DEPS-008",
+        "DEPS-010",
+        "DEPS-014",
         "DEPS-001",
         "DEPS-002",
-        "DEPS-003"
+        "DEPS-005",
+        "DEPS-006",
+        "DEPS-007",
+        "DEPS-009",
+        "DEPS-011",
+        "DEPS-012",
+        "DEPS-013"
       ],
       "evidence": []
     },
     {
       "id": "dependencies",
       "status": "analyzed",
-      "note": "osv-scanner osv-scanner ran with 3 result(s). 3 advisory hit(s). Trivy 0.76.1 ran with 0 result(s). 0 vuln(s), 0 misconfig(s). 3 open dependency finding(s) after dedupe (0 runtime, 3 development-only; development-only are listed but excluded from the main score).",
+      "note": "osv-scanner osv-scanner ran with 16 result(s). 16 advisory hit(s). Trivy 0.76.1 ran with 10 result(s). 10 vuln(s), 0 misconfig(s). 12 open dependency finding(s) after dedupe (10 runtime, 2 development-only; development-only are listed but excluded from the main score).",
       "finding_ids": [
+        "DEPS-008",
+        "DEPS-010",
+        "DEPS-014",
         "DEPS-001",
         "DEPS-002",
-        "DEPS-003"
+        "DEPS-005",
+        "DEPS-006",
+        "DEPS-007",
+        "DEPS-009",
+        "DEPS-011",
+        "DEPS-012",
+        "DEPS-013"
       ],
       "evidence": []
     },
     {
       "id": "containers-iac",
       "status": "analyzed",
-      "note": "Trivy 0.76.1 ran with 0 result(s). 0 vuln(s), 0 misconfig(s). 11 IaC/container finding(s).",
+      "note": "Trivy 0.76.1 ran with 10 result(s). 10 vuln(s), 0 misconfig(s). 4 IaC/container finding(s).",
       "finding_ids": [
         "INFRA-001",
         "INFRA-002",
-        "INFRA-003",
         "INFRA-004",
-        "INFRA-005",
-        "INFRA-006",
-        "INFRA-007",
-        "INFRA-008",
-        "INFRA-009",
-        "INFRA-010",
-        "INFRA-011"
+        "INFRA-005"
       ],
       "evidence": []
     },
@@ -795,7 +995,7 @@
     {
       "id": "stack",
       "status": "analyzed",
-      "note": "Stack from public manifests: engines=n/a; renovate=yes; 9 workflow file(s).",
+      "note": "Stack from public manifests: engines=n/a; renovate=yes; 10 workflow file(s).",
       "finding_ids": [],
       "evidence": [
         {
@@ -810,7 +1010,7 @@
       "ok": true,
       "version": "1.184.0",
       "count": 46,
-      "detail": "scanned 128 path(s)"
+      "detail": "scanned 129 path(s)"
     },
     "gitleaks": {
       "ok": true,
@@ -821,14 +1021,14 @@
     "osv-scanner": {
       "ok": true,
       "version": "osv-scanner",
-      "count": 3,
-      "detail": "3 advisory hit(s)"
+      "count": 16,
+      "detail": "16 advisory hit(s)"
     },
     "trivy": {
       "ok": true,
       "version": "0.76.1",
-      "count": 0,
-      "detail": "0 vuln(s), 0 misconfig(s)"
+      "count": 10,
+      "detail": "10 vuln(s), 0 misconfig(s)"
     },
     "dependabot": {
       "ok": false,
