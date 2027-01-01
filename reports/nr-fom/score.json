@@ -1,31 +1,42 @@
 {
-  "score": 18,
+  "score": 88,
+  "risk_score": 12,
   "counts": {
     "Critical": 0,
     "High": 1,
-    "Medium": 10,
-    "Low": 0
+    "Medium": 2,
+    "Low": 2
   },
   "breakdown": {
     "Critical": 0,
     "High": 8,
-    "Medium": 10,
+    "Medium": 4,
     "Low": 0
   },
-  "accepted": 16,
-  "accepted_for_score": 11,
+  "accepted": 20,
+  "accepted_for_score": 5,
   "dev_dependency_counts": {
     "Critical": 0,
     "High": 0,
-    "Medium": 2,
-    "Low": 3
+    "Medium": 6,
+    "Low": 9
   },
   "dev_dependency_ids": [
-    "DEPS-004",
-    "DEPS-005",
     "DEPS-001",
+    "DEPS-010",
+    "DEPS-011",
+    "DEPS-015",
+    "DEPS-016",
+    "DEPS-017",
     "DEPS-002",
-    "DEPS-003"
+    "DEPS-003",
+    "DEPS-004",
+    "DEPS-006",
+    "DEPS-012",
+    "DEPS-013",
+    "DEPS-014",
+    "DEPS-021",
+    "DEPS-022"
   ],
   "rejected": [],
   "fixed_accepted": [

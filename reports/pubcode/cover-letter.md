@@ -2,16 +2,16 @@
 
 This digest summarizes the scripted security assessment for `bcgov/pubcode`. The source of truth is the compiled report at [security-assessment.md](security-assessment.md).
 
-Open findings: 18 (Critical 0, High 2, Medium 15, Low 1); confirmed-fixed / not-a-finding: 0. Chapters analyzed: 17; not_assessed: 0.
+Open findings: 17 (Critical 0, High 3, Medium 10, Low 4); dev-only excluded from score: 2; confirmed-fixed / not-a-finding: 0. Chapters analyzed: 17; not_assessed: 0.
 
-Highest-priority items (by severity order in findings.json):
-- AUTHZ-001 (High): Unauthenticated mutating route in Express (POST /bulk-load)
-- AUTHZ-002 (High): Unauthenticated mutating route in Express (DELETE /:repo_name)
-- DEPS-001 (Medium): minimatch 10.2.6 affected by GHSA-g3hv-75wg-m249
-- DEPS-002 (Medium): minimatch 10.2.6 affected by GHSA-g3hv-75wg-m249
-- DEPS-003 (Medium): minimatch 10.2.6 affected by GHSA-g3hv-75wg-m249
+Highest-priority scored items (by severity order in findings.json):
+- DEPS-008 (High): domutils 3.2.2 affected by GHSA-42h4-gpjh-8xhf
+- DEPS-010 (High): domutils 3.2.2 affected by GHSA-67qx-9g9r-35qr
+- DEPS-014 (High): parse5 7.3.0 affected by GHSA-wp8c-jm64-5g84
+- AUTHZ-001 (Medium) (2 occurrences): Unauthenticated mutating route in Express (POST /bulk-load)
+- DEPS-005 (Medium): css-what 6.2.2 affected by GHSA-2xp8-p559-r942
 
-3 development-only dependency finding(s) are listed in the report and excluded from the main score: DEPS-001, DEPS-002, DEPS-003.
+Development-only dependency findings (excluded from main score): 2 (Critical 0, High 0, Medium 2, Low 0) — DEPS-001, DEPS-002.
 
 In-repo SAST evidence (workflows, config, or GitHub default setup): CodeQL, Trivy. A 403 reading GitHub alerts is a gap in alert contents, not proof that SAST is absent.
 

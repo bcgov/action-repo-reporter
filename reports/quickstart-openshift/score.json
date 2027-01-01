@@ -1,0 +1,29 @@
+{
+  "score": 96,
+  "risk_score": 4,
+  "counts": {
+    "Critical": 0,
+    "High": 0,
+    "Medium": 2,
+    "Low": 0
+  },
+  "breakdown": {
+    "Critical": 0,
+    "High": 0,
+    "Medium": 4,
+    "Low": 0
+  },
+  "accepted": 2,
+  "accepted_for_score": 2,
+  "dev_dependency_counts": {
+    "Critical": 0,
+    "High": 0,
+    "Medium": 0,
+    "Low": 0
+  },
+  "dev_dependency_ids": [],
+  "rejected": [],
+  "fixed_accepted": [],
+  "fixed_rejected": [],
+  "missing_required": []
+}
